@@ -53,27 +53,26 @@ class JsonScanner:
     def processed_count(self) -> int:
         return self._processed_count
 
-    def sanitize(self, json_text: Optional[str]) -> Optional[str]:
+    def sanitize(self, json_val: Any) -> Any:
         """
-        Parse, sanitize, and re-serialize a JSON text value.
-
-        Returns:
-            Sanitized JSON string, or original string if malformed JSON,
-            or None if input is None.
+        Parse, sanitize, and re-serialize a JSON/JSONB value.
+        Supports both raw JSON strings and already-deserialized dict/list objects.
         """
-        if json_text is None:
+        if json_val is None:
             return None
-        if not json_text.strip():
-            return json_text
-
-        try:
-            parsed = json.loads(json_text)
-        except (json.JSONDecodeError, ValueError):
-            # Malformed JSON — count and return as free text to scan
-            self._malformed_count += 1
-            logger.debug("Malformed JSON value encountered (count: %d)", self._malformed_count)
-            # Apply text scanner to the raw string to catch any visible PII
-            return self._text_scanner.scan(json_text)
+        if isinstance(json_val, (dict, list)):
+            parsed = json_val
+        elif isinstance(json_val, str):
+            if not json_val.strip():
+                return json_val
+            try:
+                parsed = json.loads(json_val)
+            except (json.JSONDecodeError, ValueError):
+                self._malformed_count += 1
+                logger.debug("Malformed JSON value encountered (count: %d)", self._malformed_count)
+                return self._text_scanner.scan(json_val)
+        else:
+            return json_val
 
         sanitized = self._sanitize_node(parsed, key_context=None)
         self._processed_count += 1

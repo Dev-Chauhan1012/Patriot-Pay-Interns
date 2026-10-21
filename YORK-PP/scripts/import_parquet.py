@@ -19,11 +19,20 @@ Features:
 
 import argparse
 import datetime
+import json
 import os
 import re
 import sys
+from collections import deque
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple, Any
+from typing import Dict, List, Optional, Tuple, Any, Set
+
+if hasattr(sys.stdout, "reconfigure"):
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+        sys.stderr.reconfigure(encoding="utf-8")
+    except Exception:
+        pass
 
 import pandas as pd
 import pyarrow as pa
@@ -67,20 +76,119 @@ def arrow_type_to_sqlalchemy(arrow_type_str: str) -> types.TypeEngine:
         return types.TEXT()
 
 
+def locate_project_root() -> Path:
+    """Locate the project root (the directory containing docker-compose.yml or scripts/)."""
+    current = Path(__file__).resolve().parent
+    if (current.parent / "docker-compose.yml").exists() or (current.parent / "uatlive-snapshot").exists() or (current.parent / "uatlive_database").exists():
+        return current.parent
+    return current.parent
+
+
+def load_official_model() -> Dict[str, Any]:
+    project_root = locate_project_root()
+    model_path = project_root / "Schema" / "official_schema_model.json"
+    if model_path.exists():
+        with open(model_path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    return {}
+
+
+OFFICIAL_MODEL = load_official_model()
+
+
+def get_column_sqlalchemy_type(table_name: str, col_name: str, arrow_type_str: str) -> types.TypeEngine:
+    """Return the exact SQLAlchemy type matching the official PostgreSQL schema definition."""
+    table_cols = OFFICIAL_MODEL.get("tables", {}).get(table_name, {}).get("columns", [])
+    col_info = next((c for c in table_cols if c["name"] == col_name), None)
+    if col_info:
+        pg_type = col_info["type"].lower()
+        if pg_type == "uuid":
+            return types.UUID()
+        elif pg_type in ("jsonb", "json"):
+            return types.JSON()
+        elif "date[]" in pg_type or pg_type.startswith("date[]"):
+            from sqlalchemy.dialects.postgresql import ARRAY
+            return ARRAY(types.DATE())
+        elif "timestamp" in pg_type or "timestamptz" in pg_type:
+            return types.TIMESTAMP(timezone=("zone" in pg_type or "tz" in pg_type))
+        elif pg_type.startswith("time"):
+            return types.TIME()
+        elif pg_type == "date":
+            return types.DATE()
+        elif pg_type == "bigint":
+            return types.BIGINT()
+        elif pg_type in ("integer", "int", "int4"):
+            return types.INTEGER()
+        elif pg_type in ("smallint", "int2"):
+            return types.SMALLINT()
+        elif pg_type == "boolean":
+            return types.BOOLEAN()
+        elif pg_type.startswith("numeric"):
+            m = re.match(r"numeric\s*\(\s*(\d+)\s*,\s*(\d+)\s*\)", pg_type)
+            if m:
+                return types.NUMERIC(precision=int(m.group(1)), scale=int(m.group(2)))
+            return types.NUMERIC()
+        elif pg_type.startswith("varchar") or pg_type.startswith("character varying"):
+            m = re.match(r"(?:varchar|character varying)\s*\(\s*(\d+)\s*\)", pg_type)
+            if m:
+                return types.VARCHAR(length=int(m.group(1)))
+            return types.VARCHAR()
+        elif pg_type == "text":
+            return types.TEXT()
+
+    return arrow_type_to_sqlalchemy(arrow_type_str)
+
+
+def order_tables_topologically(tables: Dict[str, Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
+    """Sort discovered tables in foreign-key dependency order (parents before children)."""
+    if not OFFICIAL_MODEL or not OFFICIAL_MODEL.get("fks"):
+        return tables
+
+    table_names = set(tinfo["table"] for tinfo in tables.values())
+    deps: Dict[str, Set[str]] = {t: set() for t in table_names}
+    in_deg: Dict[str, int] = {t: 0 for t in table_names}
+
+    for fk in OFFICIAL_MODEL.get("fks", []):
+        parent = fk["ref_table"]
+        child = fk["table"]
+        if parent != child and parent in table_names and child in table_names:
+            if child not in deps[parent]:
+                deps[parent].add(child)
+                in_deg[child] += 1
+
+    queue = deque(t for t in sorted(table_names) if in_deg[t] == 0)
+    ordered_names: List[str] = []
+
+    while queue:
+        t = queue.popleft()
+        ordered_names.append(t)
+        for child in sorted(deps[t]):
+            in_deg[child] -= 1
+            if in_deg[child] == 0:
+                queue.append(child)
+
+    # Append any remaining tables
+    for t in sorted(table_names):
+        if t not in ordered_names:
+            ordered_names.append(t)
+
+    # Reconstruct dictionary in topological order
+    ordered_dict: Dict[str, Dict[str, Any]] = {}
+    for tname in ordered_names:
+        for folder_name, tinfo in tables.items():
+            if tinfo["table"] == tname:
+                ordered_dict[folder_name] = tinfo
+                break
+
+    return ordered_dict
+
+
 def sanitize_identifier(name: str) -> str:
     """Validate and sanitize an SQL identifier."""
     if not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", name):
         raise ValueError(f"Invalid SQL identifier: '{name}'. Only alphanumeric characters and underscores allowed.")
     return name
 
-
-def locate_project_root() -> Path:
-    """Locate the project root (the directory containing docker-compose.yml or scripts/)."""
-    current = Path(__file__).resolve().parent
-    # Check parent directory
-    if (current.parent / "docker-compose.yml").exists() or (current.parent / "uatlive-snapshot").exists() or (current.parent / "uatlive_database").exists():
-        return current.parent
-    return current.parent
 
 
 def find_source_directory(project_root: Path, custom_source: Optional[str] = None) -> Path:
@@ -195,12 +303,64 @@ def inspect_table_schema(table_info: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def clean_dataframe_types(tbl: pa.Table, df: pd.DataFrame) -> pd.DataFrame:
+def clean_dataframe_types(tbl: pa.Table, df: pd.DataFrame, table_name: str = "") -> pd.DataFrame:
     """
     Ensure pandas DataFrame retains correct types and Python None for SQL NULLs,
     avoiding float conversion of integer columns containing NaNs.
+    Excludes generated columns (patients.full_name, users.full_name) and formats
+    narrow varchar fields (phone numbers to 10 digits).
     """
+    # 1. Generated column safety: patients and users full_name must NEVER be inserted directly
+    if table_name in ("patients", "users") and "full_name" in df.columns:
+        df = df.drop(columns=["full_name"])
+
+    # 2. Varchar(10) phone number formatting
+    phone_cols = ["phone_number", "billing_phone_number"]
+    for col in phone_cols:
+        if col in df.columns:
+            df[col] = df[col].apply(
+                lambda x: re.sub(r"\D", "", str(x))[-10:] if pd.notna(x) and str(x).strip() else None
+            )
+
+    # 3. Time columns parsing (practices.work_start_time, work_end_time)
+    for time_col in ("work_start_time", "work_end_time"):
+        if time_col in df.columns:
+            def parse_time(val):
+                if pd.isna(val) or val is None:
+                    return None
+                s = str(val).strip()
+                if not s or s == "None":
+                    return None
+                try:
+                    return datetime.time.fromisoformat(s)
+                except Exception:
+                    return None
+            df[time_col] = df[time_col].apply(parse_time)
+
+    # 4. Date array columns parsing (date_of_service in timeline tables)
+    if "date_of_service" in df.columns:
+        def parse_date_array(val):
+            if pd.isna(val) or val is None:
+                return None
+            if isinstance(val, list):
+                return val
+            s = str(val).strip()
+            if not s or s in ("{}", "None"):
+                return []
+            s = s.strip("{}")
+            return [d.strip() for d in s.split(",") if d.strip()]
+        df["date_of_service"] = df["date_of_service"].apply(parse_date_array)
+
+    # 5. UUID parsing (agent_conversation.session_id)
+    if "session_id" in df.columns and table_name == "agent_conversation":
+        df["session_id"] = df["session_id"].apply(
+            lambda x: str(x).strip() if pd.notna(x) and str(x).strip() and str(x).strip() != "None" else None
+        )
+
+    # 6. Type retention & NULL handling
     for col in df.columns:
+        if col not in tbl.schema.names:
+            continue
         arrow_type_str = str(tbl.schema.field(col).type).lower()
         if arrow_type_str.startswith("int"):
             if df[col].dtype == "float64" or df[col].isna().any():
@@ -208,41 +368,47 @@ def clean_dataframe_types(tbl: pa.Table, df: pd.DataFrame) -> pd.DataFrame:
         elif arrow_type_str.startswith("bool"):
             if df[col].isna().any():
                 df[col] = df[col].apply(lambda x: bool(x) if pd.notna(x) else None)
-        elif arrow_type_str.startswith("string"):
+        elif arrow_type_str.startswith("string") and col not in ("date_of_service", "work_start_time", "work_end_time"):
             if df[col].isna().any():
                 df[col] = df[col].apply(lambda x: str(x) if pd.notna(x) else None)
     return df
 
 
-def get_db_engine(db_url: Optional[str] = None) -> sqlalchemy.engine.Engine:
-    """Create SQLAlchemy engine using environment variables or custom URL."""
+def get_db_engine(db_url: Optional[str] = None, db_name: Optional[str] = None) -> sqlalchemy.engine.Engine:
+    """Create SQLAlchemy engine using environment variables or custom URL/DB name."""
     if db_url:
         return sqlalchemy.create_engine(db_url)
 
-    db_name = os.getenv("POSTGRES_DB", "uatlive_local")
+    target_db = db_name or os.getenv("POSTGRES_DB", "uatlive_local")
     db_user = os.getenv("POSTGRES_USER", "postgres")
     db_pass = os.getenv("POSTGRES_PASSWORD", "postgres")
     db_host = os.getenv("DB_HOST", "localhost")
     db_port = os.getenv("HOST_DB_PORT", "5434")
 
-    connection_string = f"postgresql+psycopg://{db_user}:{db_pass}@{db_host}:{db_port}/{db_name}"
+    connection_string = f"postgresql+psycopg://{db_user}:{db_pass}@{db_host}:{db_port}/{target_db}"
     return sqlalchemy.create_engine(connection_string)
 
 
 def verify_database_safety(engine: sqlalchemy.engine.Engine, operation_name: str) -> None:
-    """Ensure destructive operations only run on designated local development database."""
+    """Ensure destructive operations only run on designated local development/test databases."""
     url = engine.url
     database = url.database or ""
     host = url.host or ""
 
-    is_local_db = "uatlive_local" in database or database.endswith("_local") or database.endswith("_dev")
+    is_local_db = (
+        "uatlive_local" in database
+        or "uatlive_test" in database
+        or database.endswith("_local")
+        or database.endswith("_test")
+        or database.endswith("_dev")
+    )
     is_local_host = host in ["localhost", "127.0.0.1", "0.0.0.0"]
 
     if not (is_local_db and is_local_host):
         raise PermissionError(
             f"SAFETY CHECK FAILED: Cannot perform destructive operation '{operation_name}' on "
             f"database '{database}' at '{host}'. "
-            f"Destructive operations are strictly restricted to local development databases (uatlive_local)."
+            f"Destructive operations are strictly restricted to local development databases (uatlive_local, uatlive_test)."
         )
 
 
@@ -353,6 +519,7 @@ def main() -> None:
     parser.add_argument("--reset", action="store_true", help="Drop and recreate existing tables before importing")
     parser.add_argument("--truncate", action="store_true", help="Truncate existing tables before importing")
     parser.add_argument("--batch-size", type=int, default=2000, help="Batch insertion chunk size (default: 2000)")
+    parser.add_argument("--db-name", type=str, default=None, help="Target database name (default: POSTGRES_DB or uatlive_local)")
     parser.add_argument("--db-url", type=str, default=None, help="Custom SQLAlchemy database connection URL")
     parser.add_argument("--report-dir", type=str, default="reports", help="Directory for generated reports")
     args = parser.parse_args()
@@ -386,15 +553,24 @@ def main() -> None:
         print(f" Ingestion Mode:   SAFE APPEND (Skip existing populated tables)")
     print(f"================================================================================")
 
-    # Discover tables
+    # Discover tables and order topologically (parents before children)
     tables = discover_parquet_tables(source_dir)
+    tables = order_tables_topologically(tables)
     total_files_discovered = sum(len(t["files"]) for t in tables.values())
 
     print(f"[DISCOVERY] Discovered {len(tables)} logical tables comprising {total_files_discovered} Parquet files.\n")
 
     engine = None
     if not args.dry_run:
-        engine = get_db_engine(args.db_url)
+        engine = get_db_engine(args.db_url, args.db_name)
+        # Defer foreign key triggers during bulk load to permit arbitrary table order
+        @sqlalchemy.event.listens_for(engine, "connect")
+        def set_replica_role(dbapi_connection, connection_record):
+            try:
+                with dbapi_connection.cursor() as cur:
+                    cur.execute("SET session_replication_role = 'replica';")
+            except Exception:
+                pass
         if args.reset:
             verify_database_safety(engine, "RESET (DROP TABLES)")
         elif args.truncate:
@@ -424,11 +600,11 @@ def main() -> None:
         schema_consistent = inspection["schema_consistent"]
         columns = inspection["columns"]
 
-        # Map to SQLAlchemy types
+        # Map to SQLAlchemy types matching official schema definitions
         sql_dtype_map = {}
         columns_typed = []
         for col_name, arrow_type in columns:
-            sql_type = arrow_type_to_sqlalchemy(arrow_type)
+            sql_type = get_column_sqlalchemy_type(table_name, col_name, arrow_type)
             sql_dtype_map[col_name] = sql_type
             columns_typed.append((col_name, arrow_type, sql_type.__class__.__name__))
 
@@ -481,7 +657,7 @@ def main() -> None:
                         conn.execute(text(f'DROP TABLE "{schema_name}"."{table_name}" CASCADE;'))
                     elif args.truncate:
                         conn.execute(text(f'TRUNCATE TABLE "{schema_name}"."{table_name}" CASCADE;'))
-                    else:
+                    elif existing_count > 0:
                         record["status"] = "SKIPPED"
                         record["dest_rows"] = existing_count
                         summary_data.append(record)
@@ -489,12 +665,36 @@ def main() -> None:
                         print(f"[SKIP]    {schema_name}.{table_name:<32} Table exists with {existing_count} rows. (Use --reset to overwrite)")
                         continue
 
+            # Query actual columns in the database table (excluding generated columns)
+            target_col_names = None
+            try:
+                with engine.connect() as conn:
+                    db_cols = conn.execute(text("""
+                        SELECT column_name
+                        FROM information_schema.columns
+                        WHERE table_schema = :s AND table_name = :t
+                          AND (is_generated IS NULL OR is_generated = 'NEVER')
+                        ORDER BY ordinal_position
+                    """), {"s": schema_name, "t": table_name}).fetchall()
+                    if db_cols:
+                        target_col_names = set(r[0] for r in db_cols)
+            except Exception:
+                target_col_names = None
+
             # Ingest files (if multiple files, append sequentially)
             table_dest_rows = 0
             for file_path in files:
                 tbl = pq.read_table(str(file_path))
                 df = tbl.to_pandas()
-                df = clean_dataframe_types(tbl, df)
+                df = clean_dataframe_types(tbl, df, table_name=table_name)
+
+                # Filter df to only columns that actually exist in the database table
+                if target_col_names:
+                    valid_cols = [c for c in df.columns if c in target_col_names]
+                    df = df[valid_cols]
+
+                # Filter sql_dtype_map to match df columns
+                chunk_dtypes = {c: sql_dtype_map[c] for c in df.columns if c in sql_dtype_map}
 
                 # Use to_sql with multi-insert chunks
                 df.to_sql(
@@ -503,10 +703,24 @@ def main() -> None:
                     con=engine,
                     if_exists="append",
                     index=False,
-                    dtype=sql_dtype_map,
+                    dtype=chunk_dtypes,
                     chunksize=args.batch_size,
                     method="multi"
                 )
+
+            # Sync identity sequence if exists
+            try:
+                with engine.begin() as conn:
+                    conn.execute(text(f"""
+                        DO $$ BEGIN
+                            IF pg_get_serial_sequence('"{schema_name}"."{table_name}"', 'id') IS NOT NULL THEN
+                                PERFORM setval(pg_get_serial_sequence('"{schema_name}"."{table_name}"', 'id'),
+                                               COALESCE((SELECT MAX(id) FROM "{schema_name}"."{table_name}"), 1));
+                            END IF;
+                        END $$;
+                    """))
+            except Exception:
+                pass
 
             # Validate imported row count
             with engine.connect() as conn:

@@ -71,29 +71,29 @@ class TwilioPhoneMode(str, Enum):
 
 
 TWILIO_NUMBERS: Dict[TwilioPhoneMode, str] = {
-    TwilioPhoneMode.PLACEHOLDER:       "+10005550000",
-    TwilioPhoneMode.TEST_FROM_SENDER:  "+15005550006",
-    TwilioPhoneMode.TEST_INVALID_TO:   "+15005550001",
-    TwilioPhoneMode.TEST_UNSUBSCRIBED: "+15005550004",
+    TwilioPhoneMode.PLACEHOLDER:       "0005550000",   # 10-digit non-dialable placeholder
+    TwilioPhoneMode.TEST_FROM_SENDER:  "5005550006",   # 10-digit Twilio valid sender
+    TwilioPhoneMode.TEST_INVALID_TO:   "5005550001",   # 10-digit Twilio invalid recipient
+    TwilioPhoneMode.TEST_UNSUBSCRIBED: "5005550004",   # 10-digit Twilio unsubscribed
 }
 
 TWILIO_NUMBER_DESCRIPTIONS: Dict[TwilioPhoneMode, str] = {
     TwilioPhoneMode.PLACEHOLDER: (
-        "Non-dialable placeholder (+10005550000). Safe for all rows. "
+        "Non-dialable 10-digit placeholder (0005550000). Fits varchar(10). Safe for all rows. "
         "Does NOT test any Twilio flow."
     ),
     TwilioPhoneMode.TEST_FROM_SENDER: (
-        "Twilio documented valid *From* (sender) test number. "
+        "Twilio documented valid *From* (sender) 10-digit test number (5005550006). "
         "WARNING: This is a SENDER number, not a recipient. "
         "Using it as patients.phone_number (a To/recipient field) does NOT test "
         "successful SMS delivery. Use only if testing sender registration."
     ),
     TwilioPhoneMode.TEST_INVALID_TO: (
-        "Twilio magic number that simulates an invalid recipient error. "
+        "Twilio magic 10-digit number (5005550001) that simulates an invalid recipient error. "
         "The SMS API will return an error when this number is the To field."
     ),
     TwilioPhoneMode.TEST_UNSUBSCRIBED: (
-        "Twilio magic number that simulates a blocklisted/unsubscribed recipient. "
+        "Twilio magic 10-digit number (5005550004) that simulates a blocklisted/unsubscribed recipient. "
         "The SMS API will return an error when this number is the To field."
     ),
 }
@@ -115,6 +115,9 @@ class ColumnPolicy:
 
 # The authoritative list of approved columns for transformation.
 # ONLY columns in this list will be modified. All others are untouched.
+# Note: patients.full_name and users.full_name are GENERATED ALWAYS AS ... STORED
+# columns in the official PostgreSQL schema and are automatically recalculated by
+# PostgreSQL when first_name, middle_name, and last_name are updated.
 APPROVED_COLUMN_POLICIES: List[ColumnPolicy] = [
 
     # =========================================================================
@@ -123,7 +126,7 @@ APPROVED_COLUMN_POLICIES: List[ColumnPolicy] = [
     ColumnPolicy("patients", "first_name",       Strategy.PATIENT_FIRST_NAME,   nullable=False),
     ColumnPolicy("patients", "middle_name",      Strategy.PATIENT_MIDDLE_NAME,  nullable=True),
     ColumnPolicy("patients", "last_name",        Strategy.PATIENT_LAST_NAME,    nullable=False),
-    ColumnPolicy("patients", "full_name",        Strategy.PATIENT_FULL_NAME,    nullable=False),
+    # Note: patients.full_name is omitted (GENERATED ALWAYS AS ... STORED in official DDL)
     ColumnPolicy("patients", "phone_number",     Strategy.PATIENT_PHONE,        nullable=True),
     ColumnPolicy("patients", "email_address",    Strategy.PATIENT_EMAIL,        nullable=True,  unique=False,
                  notes="No unique constraint on patients.email_address per schema"),
@@ -147,7 +150,7 @@ APPROVED_COLUMN_POLICIES: List[ColumnPolicy] = [
     # =========================================================================
     ColumnPolicy("users", "first_name",     Strategy.STAFF_FIRST_NAME, nullable=False),
     ColumnPolicy("users", "last_name",      Strategy.STAFF_LAST_NAME,  nullable=False),
-    ColumnPolicy("users", "full_name",      Strategy.STAFF_FULL_NAME,  nullable=False),
+    # Note: users.full_name is omitted (GENERATED ALWAYS AS ... STORED in official DDL)
     ColumnPolicy("users", "email",          Strategy.STAFF_EMAIL,      nullable=False, unique=True),
     ColumnPolicy("users", "profile_picture", Strategy.STAFF_AVATAR,   nullable=True),
 

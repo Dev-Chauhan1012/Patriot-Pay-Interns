@@ -180,10 +180,12 @@ def check_json_parseable(conn) -> List[Dict[str, Any]]:
             ).fetchall()
             malformed = 0
             for (val,) in rows:
-                if val:
+                if val is not None:
+                    if isinstance(val, (dict, list)):
+                        continue  # Valid parsed JSON/JSONB object from psycopg
                     try:
-                        json.loads(val)
-                    except (json.JSONDecodeError, ValueError):
+                        json.loads(str(val))
+                    except (json.JSONDecodeError, ValueError, TypeError):
                         malformed += 1
             results.append({
                 "table": table, "column": col,
@@ -278,6 +280,78 @@ def check_nulls_preserved(conn) -> List[Dict[str, Any]]:
     return results
 
 
+def check_generated_columns(conn) -> Dict[str, Any]:
+    """Verify that PostgreSQL automatically and correctly recalculated stored full_name."""
+    results = {}
+    try:
+        # users
+        u_mismatches = conn.execute("""
+            SELECT count(*) FROM public.users
+            WHERE full_name IS NOT NULL
+              AND full_name != (COALESCE(first_name, '') || ' ' || COALESCE(last_name, ''))
+        """).fetchone()[0]
+        results["users"] = {"mismatches": u_mismatches, "ok": u_mismatches == 0}
+
+        # patients
+        p_mismatches = conn.execute("""
+            SELECT count(*) FROM public.patients
+            WHERE first_name IS NOT NULL AND last_name IS NOT NULL
+              AND (full_name NOT LIKE '%' || first_name || '%' OR full_name NOT LIKE '%' || last_name || '%')
+        """).fetchone()[0]
+        results["patients"] = {"mismatches": p_mismatches, "ok": p_mismatches == 0}
+    except Exception as e:
+        results["error"] = str(e)
+        results["ok"] = False
+    return results
+
+
+def check_official_checks(conn) -> List[Dict[str, Any]]:
+    """Verify that the 7 official business rule CHECK constraints have zero violations."""
+    checks = [
+        ("edi835_adjustments", "adjustment_requires_service_or_claim", "((service_id IS NOT NULL) OR (claim_id IS NOT NULL))"),
+        ("graphql_api_rate_limit_window", "graphql_api_rate_limit_window_count_check", "(count >= 0)"),
+        ("patient_otp_state", "patient_otp_state_resend_count_gte_0", "(resend_count >= 0)"),
+        ("patient_otp_state", "patient_otp_state_wrong_attempt_count_gte_0", "(wrong_attempt_count >= 0)"),
+        ("patient_timeline", "patient_timeline_created_by_id_policy", "((((created_by)::text = 'STAFF'::text) AND (created_by_id IS NOT NULL)) OR (((created_by)::text = 'SYSTEM'::text) AND (created_by_id IS NULL)) OR ((created_by)::text = 'PATIENT'::text))"),
+        ("practices", "practices_paper_statement_day_of_month_check", "(paper_statement_day_of_month >= 0)"),
+        ("practices", "practices_paper_statement_due_by_days_check", "(paper_statement_due_by_days >= 0)"),
+    ]
+    results = []
+    for tbl, name, expr in checks:
+        try:
+            viols = conn.execute(f'SELECT count(*) FROM public."{tbl}" WHERE NOT ({expr})').fetchone()[0]
+            results.append({"table": tbl, "name": name, "violations": viols, "ok": viols == 0})
+        except Exception as e:
+            results.append({"table": tbl, "name": name, "error": str(e), "ok": False})
+    return results
+
+
+def check_composite_uniques(conn) -> List[Dict[str, Any]]:
+    """Verify that composite unique constraints have zero duplicates."""
+    uniques = [
+        ("claims", ["patient_id", "external_id", "practice_id"]),
+        ("patients", ["practice_id", "external_id"]),
+        ("patient_otp_state", ["patient_id", "otp_channel"]),
+        ("score_board_daily_data", ["practice_id", "date"]),
+    ]
+    results = []
+    for tbl, cols in uniques:
+        col_list = ", ".join(f'"{c}"' for c in cols)
+        where_clause = " AND ".join(f'"{c}" IS NOT NULL' for c in cols)
+        try:
+            dups = conn.execute(f"""
+                SELECT count(*) FROM (
+                    SELECT {col_list} FROM public."{tbl}"
+                    WHERE {where_clause}
+                    GROUP BY {col_list} HAVING count(*) > 1
+                ) d
+            """).fetchone()[0]
+            results.append({"table": tbl, "columns": cols, "duplicates": dups, "ok": dups == 0})
+        except Exception as e:
+            results.append({"table": tbl, "columns": cols, "error": str(e), "ok": False})
+    return results
+
+
 # ---------------------------------------------------------------------------
 # Full validation run
 # ---------------------------------------------------------------------------
@@ -305,12 +379,18 @@ def run_full_validation(
     report["json_parseable"] = check_json_parseable(conn)
     report["residual_patterns"] = check_residual_patterns(conn, text_scanner)
     report["null_spot_checks"] = check_nulls_preserved(conn)
+    report["generated_columns"] = check_generated_columns(conn)
+    report["official_checks"] = check_official_checks(conn)
+    report["composite_uniques"] = check_composite_uniques(conn)
 
     fk_ok = all(r["ok"] for r in report["fk_integrity"])
     email_ok = report["email_uniqueness"]["ok"]
     token_ok = report["portal_token_uniqueness"]["ok"]
     domain_ok = all(v.get("ok", False) for v in report["email_domain"].values())
     json_ok = all(r["ok"] for r in report["json_parseable"])
+    gen_ok = report["generated_columns"].get("ok", True) if "ok" in report["generated_columns"] else all(v.get("ok", False) for v in report["generated_columns"].values())
+    checks_ok = all(r["ok"] for r in report["official_checks"])
+    uniques_ok = all(r["ok"] for r in report["composite_uniques"])
 
     residual_emails = sum(r.get("residual_emails", 0) for r in report["residual_patterns"])
     residual_phones = sum(r.get("residual_phones", 0) for r in report["residual_patterns"])
@@ -322,18 +402,21 @@ def run_full_validation(
         "email_domain_ok": domain_ok,
         "portal_token_uniqueness_ok": token_ok,
         "json_valid_ok": json_ok,
+        "generated_columns_ok": gen_ok,
+        "official_checks_ok": checks_ok,
+        "composite_uniques_ok": uniques_ok,
         "total_residual_emails_detected": residual_emails,
         "total_residual_phones_detected": residual_phones,
         "overall_ok": all([
-            row_count_ok, fk_ok, email_ok, domain_ok, token_ok, json_ok
+            row_count_ok, fk_ok, email_ok, domain_ok, token_ok, json_ok, gen_ok, checks_ok, uniques_ok
         ]),
     }
 
     logger.info(
         "Validation complete: row_counts=%s fk=%s emails=%s domain=%s tokens=%s json=%s "
-        "residual_emails=%d residual_phones=%d",
+        "generated_cols=%s checks=%s uniques=%s residual_emails=%d residual_phones=%d",
         row_count_ok, fk_ok, email_ok, domain_ok, token_ok, json_ok,
-        residual_emails, residual_phones,
+        gen_ok, checks_ok, uniques_ok, residual_emails, residual_phones,
     )
 
     return report

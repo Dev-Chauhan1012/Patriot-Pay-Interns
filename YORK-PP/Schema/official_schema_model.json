@@ -1,0 +1,6290 @@
+{
+  "tables": {
+    "agent_conversation": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "session_id",
+          "type": "uuid",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "phone_number",
+          "type": "character varying(10)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "status",
+          "type": "character varying(25)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "channel",
+          "type": "character varying(15)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "is_ready_to_assign",
+          "type": "boolean",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "latest_ai_summary",
+          "type": "text",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "last_message_at",
+          "type": "timestamp with time zone",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "messages_count",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "close_comments",
+          "type": "text",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "resolved_at",
+          "type": "timestamp with time zone",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "patient_id",
+          "type": "integer",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "practice_id",
+          "type": "integer",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "assigned_operator_id",
+          "type": "integer",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "closed_at",
+          "type": "timestamp with time zone",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "last_message",
+          "type": "text",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "last_message_sender_type",
+          "type": "character varying(15)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "latest_ai_summary_updated_at",
+          "type": "timestamp with time zone",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "resolved_comments",
+          "type": "text",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "short_web_app_link",
+          "type": "text",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "sms_to_chat_at",
+          "type": "timestamp with time zone",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "short_web_app_link_email",
+          "type": "text",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "short_web_app_link_sms",
+          "type": "text",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        }
+      ],
+      "checks": []
+    },
+    "bug_attachments": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "attachment_uri",
+          "type": "character varying(255)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "bug_id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        }
+      ],
+      "checks": []
+    },
+    "bugs": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "title",
+          "type": "character varying(255)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "severity",
+          "type": "character varying(10)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "bug_status",
+          "type": "character varying(15)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "created_by_id",
+          "type": "integer",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "updated_by_id",
+          "type": "integer",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        }
+      ],
+      "checks": []
+    },
+    "claim_details": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "date_of_service",
+          "type": "date",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "due",
+          "type": "numeric(10,2)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "fee",
+          "type": "numeric(10,2)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "insurance",
+          "type": "numeric(10,2)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "network_discount",
+          "type": "numeric(10,2)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "paid",
+          "type": "numeric(10,2)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "is_latest",
+          "type": "boolean",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "claim_id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        }
+      ],
+      "checks": []
+    },
+    "claims": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "external_id",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "patient_full_name",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "date_of_service",
+          "type": "date",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "total_due",
+          "type": "numeric(10,2)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "total_fee",
+          "type": "numeric(10,2)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "total_paid",
+          "type": "numeric(10,2)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "total_manual_paid",
+          "type": "numeric(10,2)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "total_network_discount",
+          "type": "numeric(10,2)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "total_insurance",
+          "type": "numeric(10,2)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "total_resolved_amount",
+          "type": "numeric(10,2)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "provider_name",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "location",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "is_resolved_as_not_present",
+          "type": "boolean",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "resolved_at",
+          "type": "timestamp with time zone",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "patient_id",
+          "type": "integer",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "practice_id",
+          "type": "integer",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "statement_total_paid",
+          "type": "numeric(10,2)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "patient_external_id",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        }
+      ],
+      "checks": []
+    },
+    "claims_payments": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "amount",
+          "type": "numeric(10,2)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "claim_id",
+          "type": "integer",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "payment_id",
+          "type": "integer",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        }
+      ],
+      "checks": []
+    },
+    "communication_approaches": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "approach_type",
+          "type": "character varying(50)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        }
+      ],
+      "checks": []
+    },
+    "communication_templates": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "template_name",
+          "type": "character varying(255)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "channel",
+          "type": "character varying(30)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "language",
+          "type": "character varying(5)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "content",
+          "type": "text",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "source",
+          "type": "character varying(30)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "variant",
+          "type": "character varying(20)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        }
+      ],
+      "checks": []
+    },
+    "communication_timeline": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "communication_event_type",
+          "type": "character varying(50)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "date_of_service",
+          "type": "date[]",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "new_communication_id",
+          "type": "integer",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "previous_communication_id",
+          "type": "integer",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "patient_timeline_id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        }
+      ],
+      "checks": []
+    },
+    "conversation_messages": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "sender_type",
+          "type": "character varying(15)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "message",
+          "type": "text",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "message_id",
+          "type": "character varying(255)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "sent_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "read_at",
+          "type": "timestamp with time zone",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "conversation_id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "parent_message_id",
+          "type": "integer",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "assigned_operator_id",
+          "type": "integer",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "email_provider_message_id",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "sms_provider_message_id",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        }
+      ],
+      "checks": []
+    },
+    "django_migrations": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "app",
+          "type": "character varying(255)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "name",
+          "type": "character varying(255)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "applied",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        }
+      ],
+      "checks": []
+    },
+    "edi835_adjustments": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "identifier",
+          "type": "character varying(100)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "group_code",
+          "type": "character varying(10)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "group_code_description",
+          "type": "character varying",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "reason_code",
+          "type": "character varying(50)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "reason_code_description",
+          "type": "text",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "amount",
+          "type": "numeric(12,2)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "claim_id",
+          "type": "integer",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "service_id",
+          "type": "integer",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        }
+      ],
+      "checks": [
+        {
+          "name": "adjustment_requires_service_or_claim",
+          "expr": "((service_id IS NOT NULL) OR (claim_id IS NOT NULL))"
+        }
+      ]
+    },
+    "edi835_claims": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "claim_id",
+          "type": "character varying(100)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "claim_status_code",
+          "type": "character varying(50)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "description",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "payer_classification",
+          "type": "character varying(50)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "was_forwarded",
+          "type": "boolean",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "claim_type",
+          "type": "character varying(50)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "icn",
+          "type": "character varying(100)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "total_charge_amount",
+          "type": "numeric(12,2)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "total_allowed_amount",
+          "type": "numeric(12,2)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "total_paid_amount",
+          "type": "numeric(12,2)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "total_balance",
+          "type": "numeric(12,2)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "payment_effective_date",
+          "type": "date",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "claim_statement_period_start",
+          "type": "date",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "claim_statement_period_end",
+          "type": "date",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "patient_first_name",
+          "type": "character varying(100)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "patient_last_name",
+          "type": "character varying(100)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "patient_icq",
+          "type": "character varying(50)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "patient_ic",
+          "type": "character varying(100)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "render_provider_first_name",
+          "type": "character varying(100)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "render_provider_last_name",
+          "type": "character varying(100)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "render_preovider_icq",
+          "type": "character varying(50)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "render_provider_ic",
+          "type": "character varying(100)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "core_claim_id",
+          "type": "integer",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "practice_id",
+          "type": "integer",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        }
+      ],
+      "checks": []
+    },
+    "edi835_practices": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "reference_qualifier",
+          "type": "character varying(50)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "reference_value",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "name",
+          "type": "character varying(100)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "identifier",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "identification_code_qualifier",
+          "type": "character varying(50)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "identification_code",
+          "type": "character varying(100)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "address_line_1",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "address_line_2",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "city",
+          "type": "character varying(100)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "state",
+          "type": "character varying(50)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "zip_code",
+          "type": "character varying(20)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "country",
+          "type": "character varying(100)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "practice_id",
+          "type": "character varying(50)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "practice_master_id",
+          "type": "integer",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        }
+      ],
+      "checks": []
+    },
+    "edi835_services": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "qualifier",
+          "type": "character varying(50)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "service_code",
+          "type": "character varying(50)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "lx_counter",
+          "type": "character varying(50)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "service_date",
+          "type": "date",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "service_period_start",
+          "type": "date",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "service_period_end",
+          "type": "date",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "service_allowed_amount",
+          "type": "numeric(12,2)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "service_charge_amount",
+          "type": "numeric(12,2)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "service_paid_amount",
+          "type": "numeric(12,2)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "service_balance",
+          "type": "numeric(12,2)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "service_allowed_units",
+          "type": "numeric(12,2)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "service_billed_units",
+          "type": "numeric(12,2)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "claim_id",
+          "type": "integer",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "modifier",
+          "type": "character varying(50)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        }
+      ],
+      "checks": []
+    },
+    "failed_migration_logs": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "migration_name",
+          "type": "character varying(100)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "table_name",
+          "type": "character varying(100)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "practice",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "patient",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "raw_data",
+          "type": "text",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "error_message",
+          "type": "text",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        }
+      ],
+      "checks": []
+    },
+    "file_histories": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "active_patient_count",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "file_name",
+          "type": "character varying(255)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "file_type",
+          "type": "character varying(100)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "patient_count",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "status",
+          "type": "character varying(100)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "practice_id",
+          "type": "integer",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "created_by_id",
+          "type": "integer",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        }
+      ],
+      "checks": []
+    },
+    "file_processing": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "file_name",
+          "type": "character varying(255)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "status",
+          "type": "character varying(20)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "failure_reason",
+          "type": "text",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "batch_id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        }
+      ],
+      "checks": []
+    },
+    "file_upload_batch": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "total_count",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "success_count",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "failed_count",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "uploaded_by_id",
+          "type": "integer",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        }
+      ],
+      "checks": []
+    },
+    "graphql_api_rate_limit_window": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "resolved_user_key",
+          "type": "character varying(255)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "endpoint_key",
+          "type": "character varying(255)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "window_start",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "count",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        }
+      ],
+      "checks": [
+        {
+          "name": "graphql_api_rate_limit_window_count_check",
+          "expr": "(count >= 0)"
+        }
+      ]
+    },
+    "incorrect_address_info": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "source",
+          "type": "character varying(64)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "address1",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "address2",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "city",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "state",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "zip_code",
+          "type": "character varying(15)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "lob_status",
+          "type": "character varying(80)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "lob_deliverability",
+          "type": "character varying(80)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "lob_response",
+          "type": "jsonb",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "patient_id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "practice_id",
+          "type": "integer",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        }
+      ],
+      "checks": []
+    },
+    "language_preference_reports": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "demographic_language",
+          "type": "character varying(60)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "selected_language",
+          "type": "character varying(60)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "patient_id",
+          "type": "integer",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "practice_id",
+          "type": "integer",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "updated_by_id",
+          "type": "integer",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        }
+      ],
+      "checks": []
+    },
+    "other_timeline": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "other_event_type",
+          "type": "character varying(50)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "date_of_service",
+          "type": "date[]",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "due_amount",
+          "type": "numeric(10,2)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "message",
+          "type": "text",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "patient_timeline_id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        }
+      ],
+      "checks": []
+    },
+    "patient_concerns": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "concern_description",
+          "type": "text",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "is_resolved",
+          "type": "boolean",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "payment_channel",
+          "type": "character varying(50)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "patient_id",
+          "type": "integer",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "resolved_by_id",
+          "type": "integer",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        }
+      ],
+      "checks": []
+    },
+    "patient_dob_verification_lock": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "subject_key",
+          "type": "character varying(255)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "failure_timestamps",
+          "type": "jsonb",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "locked_until",
+          "type": "timestamp with time zone",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        }
+      ],
+      "checks": []
+    },
+    "patient_language_choice_override": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "preferred_language_at_choice",
+          "type": "character varying(5)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "chosen_language",
+          "type": "character varying(5)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "patient_id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        }
+      ],
+      "checks": []
+    },
+    "patient_otp_state": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "otp_channel",
+          "type": "character varying(10)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "otp_hash",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "otp_source",
+          "type": "character varying(10)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "otp_generated_at",
+          "type": "timestamp with time zone",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "otp_expires_at",
+          "type": "timestamp with time zone",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "first_otp_generated_at",
+          "type": "timestamp with time zone",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "resend_count",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "wrong_attempt_count",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "locked_until",
+          "type": "timestamp with time zone",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "patient_id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        }
+      ],
+      "checks": [
+        {
+          "name": "patient_otp_state_resend_count_gte_0",
+          "expr": "(resend_count >= 0)"
+        },
+        {
+          "name": "patient_otp_state_wrong_attempt_count_gte_0",
+          "expr": "(wrong_attempt_count >= 0)"
+        }
+      ]
+    },
+    "patient_timeline": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "timeline_type",
+          "type": "character varying(255)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "patient_id",
+          "type": "integer",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "practice_id",
+          "type": "integer",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "created_by",
+          "type": "character varying(20)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "created_by_id",
+          "type": "integer",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "created_by_name",
+          "type": "character varying(255)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "created_by_source",
+          "type": "character varying(64)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        }
+      ],
+      "checks": [
+        {
+          "name": "patient_timeline_created_by_id_policy",
+          "expr": "((((created_by)::text = 'STAFF'::text) AND (created_by_id IS NOT NULL)) OR (((created_by)::text = 'SYSTEM'::text) AND (created_by_id IS NULL)) OR ((created_by)::text = 'PATIENT'::text))"
+        }
+      ]
+    },
+    "patients": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "external_id",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "first_name",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "middle_name",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "last_name",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "full_name",
+          "type": "character varying",
+          "not_null": false,
+          "generated": true,
+          "gen_expr": "((COALESCE(first_name, ''::character varying))::text || COALESCE((COALESCE(' '::text, ''::text) || COALESCE(((COALESCE(middle_name, ''::character varying))::text || COALESCE((COALESCE(' '::text, ''::text) || (COALESCE(last_name, ''::character varying))::text), ''::text)), ''::text)), ''::text))"
+        },
+        {
+          "name": "gender",
+          "type": "character varying(10)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "phone_number",
+          "type": "character varying(10)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "email_address",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "dob",
+          "type": "date",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "address1",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "address2",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "city",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "state",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "zip_code",
+          "type": "character varying(15)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "email_opt_out_at",
+          "type": "date",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "sms_opt_out_at",
+          "type": "date",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "call_opt_out_at",
+          "type": "date",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "paper_opt_in_at",
+          "type": "date",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "terms_accepted_at",
+          "type": "timestamp with time zone",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "cell_line_type",
+          "type": "character varying(10)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "short_url_email",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "short_url_sms",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "short_url_paper",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "stripe_customer_id",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "prediction",
+          "type": "character varying(30)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "state_machine_arn",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "arn_count",
+          "type": "integer",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "address_updated_at",
+          "type": "timestamp with time zone",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "first_outreach_date",
+          "type": "date",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "communication_approach_id",
+          "type": "integer",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "previous_communication_approach_id",
+          "type": "integer",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "practice_id",
+          "type": "integer",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "created_by_id",
+          "type": "integer",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "updated_by_id",
+          "type": "integer",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "preferred_language",
+          "type": "character varying(5)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "payment_portal_token",
+          "type": "character varying(64)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "last_paper_statement_sent_at",
+          "type": "timestamp with time zone",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "paper_address_verification_status",
+          "type": "character varying(32)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "paper_address_verified_at",
+          "type": "timestamp with time zone",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        }
+      ],
+      "checks": []
+    },
+    "payment_timeline": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "payment_amount",
+          "type": "numeric(10,2)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "payment_channel",
+          "type": "character varying(50)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "payment_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "payment_method",
+          "type": "character varying(50)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "payment_transaction_id",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "payment_event_type",
+          "type": "character varying(50)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "paid_amount",
+          "type": "numeric(10,2)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "due_amount",
+          "type": "numeric(10,2)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "payment_invoice_url",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "status",
+          "type": "character varying(50)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "date_of_service",
+          "type": "date[]",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "claims_snapshot",
+          "type": "jsonb",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "patient_timeline_id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "payment_id",
+          "type": "integer",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        }
+      ],
+      "checks": []
+    },
+    "payments": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "transaction_id",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "metadata",
+          "type": "jsonb",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "payment_status",
+          "type": "character varying(15)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "payment_amount",
+          "type": "numeric(10,2)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "payment_invoice_uri",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "communication_channel",
+          "type": "character varying(50)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "remaining_amount",
+          "type": "numeric(10,2)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "payment_method",
+          "type": "character varying(50)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "external_transaction_at",
+          "type": "timestamp with time zone",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "first_outreach_date",
+          "type": "date",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "old_patient_due",
+          "type": "numeric(10,2)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "old_patient_insurance",
+          "type": "numeric(10,2)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "old_patient_network_discount",
+          "type": "numeric(10,2)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "old_patient_paid",
+          "type": "numeric(10,2)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "old_patient_fee",
+          "type": "numeric(10,2)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "patient_id",
+          "type": "integer",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "created_by_id",
+          "type": "integer",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        }
+      ],
+      "checks": []
+    },
+    "pba_timeline": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "pba_event_type",
+          "type": "character varying(50)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "message",
+          "type": "text",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "link",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "conversation_id",
+          "type": "integer",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "patient_timeline_id",
+          "type": "integer",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        }
+      ],
+      "checks": []
+    },
+    "pending_payments": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "transaction_id",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "payment_intent_id",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "amount",
+          "type": "numeric(10,2)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "status",
+          "type": "character varying(20)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "metadata",
+          "type": "jsonb",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "claim_id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "patient_id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        }
+      ],
+      "checks": []
+    },
+    "physical_paper_statements": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "statement_date",
+          "type": "date",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "status",
+          "type": "character varying(128)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "lob_letter_id",
+          "type": "character varying(80)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "lob_metadata",
+          "type": "jsonb",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "last_lob_event_type",
+          "type": "character varying(120)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "pdf_url",
+          "type": "character varying(500)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "error_message",
+          "type": "text",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "patient_id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "practice_id",
+          "type": "integer",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        }
+      ],
+      "checks": []
+    },
+    "physical_paper_statements_claims": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "physicalpaperstatement_id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "claims_id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        }
+      ],
+      "checks": []
+    },
+    "practice_master": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "practice_name",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "platform",
+          "type": "character varying(50)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "existing_city",
+          "type": "character varying(100)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "existing_practice_id",
+          "type": "character varying(50)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "location_835",
+          "type": "character varying(100)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "practice_id_835",
+          "type": "character varying(50)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        }
+      ],
+      "checks": []
+    },
+    "practice_timeline": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "status",
+          "type": "character varying(10)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "practice_id",
+          "type": "integer",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "created_by_id",
+          "type": "integer",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "updated_by_id",
+          "type": "integer",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        }
+      ],
+      "checks": []
+    },
+    "practices": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "external_id",
+          "type": "character varying(60)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "platform",
+          "type": "character varying(20)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "name",
+          "type": "character varying(100)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "primary_logo_uri",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "email_address",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "address_1",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "address_2",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "city",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "state",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "zip_code",
+          "type": "character varying(20)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "billing_phone_number",
+          "type": "character varying(10)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "primary_color_hex",
+          "type": "character varying(10)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "secondary_color_hex",
+          "type": "character varying(10)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "timezone",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "archival_date",
+          "type": "date",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "resume_date",
+          "type": "date",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "work_start_time",
+          "type": "time without time zone",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "work_end_time",
+          "type": "time without time zone",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "created_by_id",
+          "type": "integer",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "updated_by_id",
+          "type": "integer",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "location",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "min_date_of_service",
+          "type": "date",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "paper_statement_day_of_month",
+          "type": "smallint",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "paper_statement_schedule_type",
+          "type": "character varying(32)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "paper_statement_week_ordinal",
+          "type": "character varying(10)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "paper_statement_weekday",
+          "type": "character varying(12)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "clinic_address_1",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "clinic_address_2",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "clinic_city",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "clinic_state",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "clinic_zip_code",
+          "type": "character varying(20)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "paper_statement_due_by_days",
+          "type": "smallint",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        }
+      ],
+      "checks": [
+        {
+          "name": "practices_paper_statement_day_of_month_check",
+          "expr": "(paper_statement_day_of_month >= 0)"
+        },
+        {
+          "name": "practices_paper_statement_due_by_days_check",
+          "expr": "(paper_statement_due_by_days >= 0)"
+        }
+      ]
+    },
+    "reminders_timeline": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "reminder_date",
+          "type": "timestamp with time zone",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "reminder_event_type",
+          "type": "character varying(50)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "date_of_service",
+          "type": "date[]",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "due_amount",
+          "type": "numeric(10,2)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "message",
+          "type": "text",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "patient_timeline_id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        }
+      ],
+      "checks": []
+    },
+    "score_board_daily_data": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "active_patient_count",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "sms_count",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "call_count",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "email_count",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "payment_velocity_count",
+          "type": "numeric(10,2)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "date",
+          "type": "date",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "practice_id",
+          "type": "integer",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        }
+      ],
+      "checks": []
+    },
+    "users": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "cognito_sub_id",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "first_name",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "last_name",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "profile_picture",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "full_name",
+          "type": "character varying",
+          "not_null": false,
+          "generated": true,
+          "gen_expr": "((COALESCE(first_name, ''::character varying))::text || COALESCE((COALESCE(' '::text, ''::text) || (COALESCE(last_name, ''::character varying))::text), ''::text))"
+        },
+        {
+          "name": "email",
+          "type": "character varying(255)",
+          "not_null": false,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "role",
+          "type": "character varying(25)",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "is_available",
+          "type": "boolean",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "enabled",
+          "type": "boolean",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        }
+      ],
+      "checks": []
+    },
+    "users_practices": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "users_id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        },
+        {
+          "name": "practices_id",
+          "type": "integer",
+          "not_null": true,
+          "generated": false,
+          "gen_expr": null
+        }
+      ],
+      "checks": []
+    }
+  },
+  "identities": [
+    "agent_conversation",
+    "bug_attachments",
+    "bugs",
+    "claim_details",
+    "claims",
+    "claims_payments",
+    "communication_approaches",
+    "communication_templates",
+    "communication_timeline",
+    "conversation_messages",
+    "django_migrations",
+    "edi835_adjustments",
+    "edi835_claims",
+    "edi835_practices",
+    "edi835_services",
+    "failed_migration_logs",
+    "file_histories",
+    "file_processing",
+    "file_upload_batch",
+    "graphql_api_rate_limit_window",
+    "incorrect_address_info",
+    "language_preference_reports",
+    "other_timeline",
+    "patient_concerns",
+    "patient_dob_verification_lock",
+    "patient_language_choice_override",
+    "patient_otp_state",
+    "patient_timeline",
+    "patients",
+    "payment_timeline",
+    "payments",
+    "pba_timeline",
+    "pending_payments",
+    "physical_paper_statements_claims",
+    "physical_paper_statements",
+    "practice_master",
+    "practice_timeline",
+    "practices",
+    "reminders_timeline",
+    "score_board_daily_data",
+    "users",
+    "users_practices"
+  ],
+  "pks": {
+    "agent_conversation": {
+      "conname": "agent_conversation_pkey",
+      "col": "id"
+    },
+    "bug_attachments": {
+      "conname": "bug_attachments_pkey",
+      "col": "id"
+    },
+    "bugs": {
+      "conname": "bugs_pkey",
+      "col": "id"
+    },
+    "claim_details": {
+      "conname": "claim_details_pkey",
+      "col": "id"
+    },
+    "claims_payments": {
+      "conname": "claims_payments_pkey",
+      "col": "id"
+    },
+    "claims": {
+      "conname": "claims_pkey",
+      "col": "id"
+    },
+    "communication_approaches": {
+      "conname": "communication_approaches_pkey",
+      "col": "id"
+    },
+    "communication_templates": {
+      "conname": "communication_templates_pkey",
+      "col": "id"
+    },
+    "communication_timeline": {
+      "conname": "communication_timeline_pkey",
+      "col": "id"
+    },
+    "conversation_messages": {
+      "conname": "conversation_messages_pkey",
+      "col": "id"
+    },
+    "django_migrations": {
+      "conname": "django_migrations_pkey",
+      "col": "id"
+    },
+    "edi835_adjustments": {
+      "conname": "edi835_adjustments_pkey",
+      "col": "id"
+    },
+    "edi835_claims": {
+      "conname": "edi835_claims_pkey",
+      "col": "id"
+    },
+    "edi835_practices": {
+      "conname": "edi835_practices_pkey",
+      "col": "id"
+    },
+    "edi835_services": {
+      "conname": "edi835_services_pkey",
+      "col": "id"
+    },
+    "failed_migration_logs": {
+      "conname": "failed_migration_logs_pkey",
+      "col": "id"
+    },
+    "file_histories": {
+      "conname": "file_histories_pkey",
+      "col": "id"
+    },
+    "file_processing": {
+      "conname": "file_processing_pkey",
+      "col": "id"
+    },
+    "file_upload_batch": {
+      "conname": "file_upload_batch_pkey",
+      "col": "id"
+    },
+    "graphql_api_rate_limit_window": {
+      "conname": "graphql_api_rate_limit_window_pkey",
+      "col": "id"
+    },
+    "incorrect_address_info": {
+      "conname": "incorrect_address_info_pkey",
+      "col": "id"
+    },
+    "language_preference_reports": {
+      "conname": "language_preference_reports_pkey",
+      "col": "id"
+    },
+    "other_timeline": {
+      "conname": "other_timeline_pkey",
+      "col": "id"
+    },
+    "patient_concerns": {
+      "conname": "patient_concerns_pkey",
+      "col": "id"
+    },
+    "patient_dob_verification_lock": {
+      "conname": "patient_dob_verification_lock_pkey",
+      "col": "id"
+    },
+    "patient_language_choice_override": {
+      "conname": "patient_language_choice_override_pkey",
+      "col": "id"
+    },
+    "patient_otp_state": {
+      "conname": "patient_otp_state_pkey",
+      "col": "id"
+    },
+    "patient_timeline": {
+      "conname": "patient_timeline_pkey",
+      "col": "id"
+    },
+    "patients": {
+      "conname": "patients_pkey",
+      "col": "id"
+    },
+    "payment_timeline": {
+      "conname": "payment_timeline_pkey",
+      "col": "id"
+    },
+    "payments": {
+      "conname": "payments_pkey",
+      "col": "id"
+    },
+    "pba_timeline": {
+      "conname": "pba_timeline_pkey",
+      "col": "id"
+    },
+    "pending_payments": {
+      "conname": "pending_payments_pkey",
+      "col": "id"
+    },
+    "physical_paper_statements_claims": {
+      "conname": "physical_paper_statements_claims_pkey",
+      "col": "id"
+    },
+    "physical_paper_statements": {
+      "conname": "physical_paper_statements_pkey",
+      "col": "id"
+    },
+    "practice_master": {
+      "conname": "practice_master_pkey",
+      "col": "id"
+    },
+    "practice_timeline": {
+      "conname": "practice_timeline_pkey",
+      "col": "id"
+    },
+    "practices": {
+      "conname": "practices_pkey",
+      "col": "id"
+    },
+    "reminders_timeline": {
+      "conname": "reminders_timeline_pkey",
+      "col": "id"
+    },
+    "score_board_daily_data": {
+      "conname": "score_board_daily_data_pkey",
+      "col": "id"
+    },
+    "users": {
+      "conname": "users_pkey",
+      "col": "id"
+    },
+    "users_practices": {
+      "conname": "users_practices_pkey",
+      "col": "id"
+    }
+  },
+  "fks": [
+    {
+      "table": "agent_conversation",
+      "conname": "agent_conversation_assigned_operator_id_8df8f484_fk_users_id",
+      "column": "assigned_operator_id",
+      "ref_table": "users",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "agent_conversation",
+      "conname": "agent_conversation_patient_id_4a8733e4_fk_patients_id",
+      "column": "patient_id",
+      "ref_table": "patients",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "agent_conversation",
+      "conname": "agent_conversation_practice_id_f6d4a29c_fk_practices_id",
+      "column": "practice_id",
+      "ref_table": "practices",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "bug_attachments",
+      "conname": "bug_attachments_bug_id_2dc81afb_fk_bugs_id",
+      "column": "bug_id",
+      "ref_table": "bugs",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "bugs",
+      "conname": "bugs_created_by_id_58f97cef_fk_users_id",
+      "column": "created_by_id",
+      "ref_table": "users",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "bugs",
+      "conname": "bugs_updated_by_id_7fd05992_fk_users_id",
+      "column": "updated_by_id",
+      "ref_table": "users",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "claim_details",
+      "conname": "claim_details_claim_id_37e322b0_fk_claims_id",
+      "column": "claim_id",
+      "ref_table": "claims",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "claims",
+      "conname": "claims_patient_id_b3f347c1_fk_patients_id",
+      "column": "patient_id",
+      "ref_table": "patients",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "claims_payments",
+      "conname": "claims_payments_claim_id_545f04a6_fk_claims_id",
+      "column": "claim_id",
+      "ref_table": "claims",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "claims_payments",
+      "conname": "claims_payments_payment_id_1c7f25d5_fk_payments_id",
+      "column": "payment_id",
+      "ref_table": "payments",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "claims",
+      "conname": "claims_practice_id_edf2624f_fk_practices_id",
+      "column": "practice_id",
+      "ref_table": "practices",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "communication_timeline",
+      "conname": "communication_timeli_new_communication_id_7555726b_fk_communica",
+      "column": "new_communication_id",
+      "ref_table": "communication_approaches",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "communication_timeline",
+      "conname": "communication_timeli_patient_timeline_id_29c4b36b_fk_patient_t",
+      "column": "patient_timeline_id",
+      "ref_table": "patient_timeline",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "communication_timeline",
+      "conname": "communication_timeli_previous_communicati_1068c9fb_fk_communica",
+      "column": "previous_communication_id",
+      "ref_table": "communication_approaches",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "conversation_messages",
+      "conname": "conversation_message_conversation_id_52b02ddd_fk_agent_con",
+      "column": "conversation_id",
+      "ref_table": "agent_conversation",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "conversation_messages",
+      "conname": "conversation_message_parent_message_id_07be6845_fk_conversat",
+      "column": "parent_message_id",
+      "ref_table": "conversation_messages",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "conversation_messages",
+      "conname": "conversation_messages_assigned_operator_id_c3fa2ef4_fk_users_id",
+      "column": "assigned_operator_id",
+      "ref_table": "users",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "edi835_adjustments",
+      "conname": "edi835_adjustments_claim_id_e2115356_fk_edi835_claims_id",
+      "column": "claim_id",
+      "ref_table": "edi835_claims",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "edi835_adjustments",
+      "conname": "edi835_adjustments_service_id_0767f204_fk_edi835_services_id",
+      "column": "service_id",
+      "ref_table": "edi835_services",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "edi835_claims",
+      "conname": "edi835_claims_core_claim_id_25c278ce_fk_claims_id",
+      "column": "core_claim_id",
+      "ref_table": "claims",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "edi835_claims",
+      "conname": "edi835_claims_practice_id_23346405_fk_edi835_practices_id",
+      "column": "practice_id",
+      "ref_table": "edi835_practices",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "edi835_practices",
+      "conname": "edi835_practices_practice_master_id_10d84b54_fk_practice_",
+      "column": "practice_master_id",
+      "ref_table": "practice_master",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "edi835_services",
+      "conname": "edi835_services_claim_id_c7fc58f5_fk_edi835_claims_id",
+      "column": "claim_id",
+      "ref_table": "edi835_claims",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "file_histories",
+      "conname": "file_histories_created_by_id_795d7299_fk_users_id",
+      "column": "created_by_id",
+      "ref_table": "users",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "file_histories",
+      "conname": "file_histories_practice_id_14836ecd_fk_practices_id",
+      "column": "practice_id",
+      "ref_table": "practices",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "file_processing",
+      "conname": "file_processing_batch_id_539c5096_fk_file_upload_batch_id",
+      "column": "batch_id",
+      "ref_table": "file_upload_batch",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "file_upload_batch",
+      "conname": "file_upload_batch_uploaded_by_id_8daa8dbb_fk_users_id",
+      "column": "uploaded_by_id",
+      "ref_table": "users",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "incorrect_address_info",
+      "conname": "incorrect_address_info_patient_id_878d984b_fk_patients_id",
+      "column": "patient_id",
+      "ref_table": "patients",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "incorrect_address_info",
+      "conname": "incorrect_address_info_practice_id_79581ee2_fk_practices_id",
+      "column": "practice_id",
+      "ref_table": "practices",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "language_preference_reports",
+      "conname": "language_preference__practice_id_7a0f59bf_fk_practices",
+      "column": "practice_id",
+      "ref_table": "practices",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "language_preference_reports",
+      "conname": "language_preference_reports_patient_id_af178811_fk_patients_id",
+      "column": "patient_id",
+      "ref_table": "patients",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "language_preference_reports",
+      "conname": "language_preference_reports_updated_by_id_be7e20a4_fk_users_id",
+      "column": "updated_by_id",
+      "ref_table": "users",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "other_timeline",
+      "conname": "other_timeline_patient_timeline_id_7ec63a90_fk_patient_t",
+      "column": "patient_timeline_id",
+      "ref_table": "patient_timeline",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "patient_concerns",
+      "conname": "patient_concerns_patient_id_0ce83811_fk_patients_id",
+      "column": "patient_id",
+      "ref_table": "patients",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "patient_concerns",
+      "conname": "patient_concerns_resolved_by_id_cbad9db0_fk_users_id",
+      "column": "resolved_by_id",
+      "ref_table": "users",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "patient_language_choice_override",
+      "conname": "patient_language_cho_patient_id_41d38574_fk_patients_",
+      "column": "patient_id",
+      "ref_table": "patients",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "patient_otp_state",
+      "conname": "patient_otp_state_patient_id_a02d6657_fk_patients_id",
+      "column": "patient_id",
+      "ref_table": "patients",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "patient_timeline",
+      "conname": "patient_timeline_patient_id_f08ed6d2_fk_patients_id",
+      "column": "patient_id",
+      "ref_table": "patients",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "patient_timeline",
+      "conname": "patient_timeline_practice_id_98d0ac43_fk_practices_id",
+      "column": "practice_id",
+      "ref_table": "practices",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "patients",
+      "conname": "patients_communication_approa_e13643b8_fk_communica",
+      "column": "communication_approach_id",
+      "ref_table": "communication_approaches",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "patients",
+      "conname": "patients_created_by_id_4afbbf0c_fk_users_id",
+      "column": "created_by_id",
+      "ref_table": "users",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "patients",
+      "conname": "patients_practice_id_ec71a10f_fk_practices_id",
+      "column": "practice_id",
+      "ref_table": "practices",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "patients",
+      "conname": "patients_previous_communicati_58d5a0de_fk_communica",
+      "column": "previous_communication_approach_id",
+      "ref_table": "communication_approaches",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "patients",
+      "conname": "patients_updated_by_id_60ae9d54_fk_users_id",
+      "column": "updated_by_id",
+      "ref_table": "users",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "payment_timeline",
+      "conname": "payment_timeline_patient_timeline_id_f1889ba9_fk_patient_t",
+      "column": "patient_timeline_id",
+      "ref_table": "patient_timeline",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "payment_timeline",
+      "conname": "payment_timeline_payment_id_3a0739bd_fk_payments_id",
+      "column": "payment_id",
+      "ref_table": "payments",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "payments",
+      "conname": "payments_created_by_id_968cc366_fk_users_id",
+      "column": "created_by_id",
+      "ref_table": "users",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "payments",
+      "conname": "payments_patient_id_0c32f967_fk_patients_id",
+      "column": "patient_id",
+      "ref_table": "patients",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "pba_timeline",
+      "conname": "pba_timeline_conversation_id_22dfacf2_fk_agent_conversation_id",
+      "column": "conversation_id",
+      "ref_table": "agent_conversation",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "pba_timeline",
+      "conname": "pba_timeline_patient_timeline_id_77a9faad_fk_patient_t",
+      "column": "patient_timeline_id",
+      "ref_table": "patient_timeline",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "pending_payments",
+      "conname": "pending_payments_claim_id_cdb3d6f7_fk_claims_id",
+      "column": "claim_id",
+      "ref_table": "claims",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "pending_payments",
+      "conname": "pending_payments_patient_id_e48ecefb_fk_patients_id",
+      "column": "patient_id",
+      "ref_table": "patients",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "physical_paper_statements_claims",
+      "conname": "physical_paper_state_claims_id_378b4a08_fk_claims_id",
+      "column": "claims_id",
+      "ref_table": "claims",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "physical_paper_statements_claims",
+      "conname": "physical_paper_state_physicalpaperstateme_f17ea9d0_fk_physical_",
+      "column": "physicalpaperstatement_id",
+      "ref_table": "physical_paper_statements",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "physical_paper_statements",
+      "conname": "physical_paper_statements_patient_id_3f826015_fk_patients_id",
+      "column": "patient_id",
+      "ref_table": "patients",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "physical_paper_statements",
+      "conname": "physical_paper_statements_practice_id_b69c2f1a_fk_practices_id",
+      "column": "practice_id",
+      "ref_table": "practices",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "practice_timeline",
+      "conname": "practice_timeline_created_by_id_ee75bc8e_fk_users_id",
+      "column": "created_by_id",
+      "ref_table": "users",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "practice_timeline",
+      "conname": "practice_timeline_practice_id_e01e28bb_fk_practices_id",
+      "column": "practice_id",
+      "ref_table": "practices",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "practice_timeline",
+      "conname": "practice_timeline_updated_by_id_07eefb3b_fk_users_id",
+      "column": "updated_by_id",
+      "ref_table": "users",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "practices",
+      "conname": "practices_created_by_id_1920fa71_fk_users_id",
+      "column": "created_by_id",
+      "ref_table": "users",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "practices",
+      "conname": "practices_updated_by_id_6a6deedb_fk_users_id",
+      "column": "updated_by_id",
+      "ref_table": "users",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "reminders_timeline",
+      "conname": "reminders_timeline_patient_timeline_id_cadba4cc_fk_patient_t",
+      "column": "patient_timeline_id",
+      "ref_table": "patient_timeline",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "score_board_daily_data",
+      "conname": "score_board_daily_data_practice_id_a38462f0_fk_practices_id",
+      "column": "practice_id",
+      "ref_table": "practices",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "users_practices",
+      "conname": "users_practices_practices_id_479a09ef_fk_practices_id",
+      "column": "practices_id",
+      "ref_table": "practices",
+      "ref_column": "id",
+      "deferrable": true
+    },
+    {
+      "table": "users_practices",
+      "conname": "users_practices_users_id_bdaa8371_fk_users_id",
+      "column": "users_id",
+      "ref_table": "users",
+      "ref_column": "id",
+      "deferrable": true
+    }
+  ],
+  "unique_constraints": [
+    {
+      "table": "claims_payments",
+      "conname": "claims_payments_payment_id_claim_id_802a582c_uniq",
+      "columns": [
+        "payment_id",
+        "claim_id"
+      ]
+    },
+    {
+      "table": "conversation_messages",
+      "conname": "conversation_messages_message_id_key",
+      "columns": [
+        "message_id"
+      ]
+    },
+    {
+      "table": "graphql_api_rate_limit_window",
+      "conname": "graphql_ratelimit_user_endpoint_window_uniq",
+      "columns": [
+        "resolved_user_key",
+        "endpoint_key",
+        "window_start"
+      ]
+    },
+    {
+      "table": "patient_dob_verification_lock",
+      "conname": "patient_dob_verification_lock_subject_key_key",
+      "columns": [
+        "subject_key"
+      ]
+    },
+    {
+      "table": "patients",
+      "conname": "patients_payment_portal_token_key",
+      "columns": [
+        "payment_portal_token"
+      ]
+    },
+    {
+      "table": "payments",
+      "conname": "payments_transaction_id_4d63d462_uniq",
+      "columns": [
+        "transaction_id"
+      ]
+    },
+    {
+      "table": "payments",
+      "conname": "payments_transaction_id_key",
+      "columns": [
+        "transaction_id"
+      ]
+    },
+    {
+      "table": "physical_paper_statements_claims",
+      "conname": "physical_paper_statement_physicalpaperstatement_i_3ce32d57_uniq",
+      "columns": [
+        "physicalpaperstatement_id",
+        "claims_id"
+      ]
+    },
+    {
+      "table": "physical_paper_statements",
+      "conname": "physical_paper_statements_lob_letter_id_key",
+      "columns": [
+        "lob_letter_id"
+      ]
+    },
+    {
+      "table": "practices",
+      "conname": "practices_external_id_key",
+      "columns": [
+        "external_id"
+      ]
+    },
+    {
+      "table": "edi835_claims",
+      "conname": "unique_claim_practice",
+      "columns": [
+        "claim_id",
+        "claim_status_code",
+        "icn",
+        "practice_id"
+      ]
+    },
+    {
+      "table": "patients",
+      "conname": "unique_external_id_per_practice",
+      "columns": [
+        "practice_id",
+        "external_id"
+      ]
+    },
+    {
+      "table": "claims",
+      "conname": "unique_patient_external_id_practice",
+      "columns": [
+        "patient_id",
+        "external_id",
+        "practice_id"
+      ]
+    },
+    {
+      "table": "patient_otp_state",
+      "conname": "unique_patient_otp_channel",
+      "columns": [
+        "patient_id",
+        "otp_channel"
+      ]
+    },
+    {
+      "table": "score_board_daily_data",
+      "conname": "unique_practice_date",
+      "columns": [
+        "practice_id",
+        "date"
+      ]
+    },
+    {
+      "table": "edi835_services",
+      "conname": "unique_service_claim",
+      "columns": [
+        "claim_id",
+        "service_code",
+        "service_date"
+      ]
+    },
+    {
+      "table": "edi835_adjustments",
+      "conname": "unique_service_or_claim",
+      "columns": [
+        "group_code",
+        "reason_code",
+        "service_id",
+        "claim_id"
+      ]
+    },
+    {
+      "table": "communication_templates",
+      "conname": "uq_comm_template_name_channel_lang_variant",
+      "columns": [
+        "template_name",
+        "channel",
+        "language",
+        "variant"
+      ]
+    },
+    {
+      "table": "users",
+      "conname": "users_email_key",
+      "columns": [
+        "email"
+      ]
+    },
+    {
+      "table": "users_practices",
+      "conname": "users_practices_users_id_practices_id_5b62b5ec_uniq",
+      "columns": [
+        "users_id",
+        "practices_id"
+      ]
+    }
+  ],
+  "check_constraints": [
+    {
+      "table": "edi835_adjustments",
+      "name": "adjustment_requires_service_or_claim",
+      "expr": "((service_id IS NOT NULL) OR (claim_id IS NOT NULL))"
+    },
+    {
+      "table": "graphql_api_rate_limit_window",
+      "name": "graphql_api_rate_limit_window_count_check",
+      "expr": "(count >= 0)"
+    },
+    {
+      "table": "patient_otp_state",
+      "name": "patient_otp_state_resend_count_gte_0",
+      "expr": "(resend_count >= 0)"
+    },
+    {
+      "table": "patient_otp_state",
+      "name": "patient_otp_state_wrong_attempt_count_gte_0",
+      "expr": "(wrong_attempt_count >= 0)"
+    },
+    {
+      "table": "patient_timeline",
+      "name": "patient_timeline_created_by_id_policy",
+      "expr": "((((created_by)::text = 'STAFF'::text) AND (created_by_id IS NOT NULL)) OR (((created_by)::text = 'SYSTEM'::text) AND (created_by_id IS NULL)) OR ((created_by)::text = 'PATIENT'::text))"
+    },
+    {
+      "table": "practices",
+      "name": "practices_paper_statement_day_of_month_check",
+      "expr": "(paper_statement_day_of_month >= 0)"
+    },
+    {
+      "table": "practices",
+      "name": "practices_paper_statement_due_by_days_check",
+      "expr": "(paper_statement_due_by_days >= 0)"
+    }
+  ],
+  "indexes": [
+    {
+      "name": "agent_conve_assigne_cd713d_idx",
+      "table": "agent_conversation",
+      "unique": false,
+      "method": "btree",
+      "cols": "assigned_operator_id, status",
+      "where": null
+    },
+    {
+      "name": "agent_conve_last_me_3cf0a7_idx",
+      "table": "agent_conversation",
+      "unique": false,
+      "method": "btree",
+      "cols": "last_message_at",
+      "where": null
+    },
+    {
+      "name": "agent_conve_practic_063871_idx",
+      "table": "agent_conversation",
+      "unique": false,
+      "method": "btree",
+      "cols": "practice_id, status, is_ready_to_assign",
+      "where": null
+    },
+    {
+      "name": "agent_conversation_assigned_operator_id_8df8f484",
+      "table": "agent_conversation",
+      "unique": false,
+      "method": "btree",
+      "cols": "assigned_operator_id",
+      "where": null
+    },
+    {
+      "name": "agent_conversation_patient_id_4a8733e4",
+      "table": "agent_conversation",
+      "unique": false,
+      "method": "btree",
+      "cols": "patient_id",
+      "where": null
+    },
+    {
+      "name": "agent_conversation_practice_id_f6d4a29c",
+      "table": "agent_conversation",
+      "unique": false,
+      "method": "btree",
+      "cols": "practice_id",
+      "where": null
+    },
+    {
+      "name": "bug_attachments_bug_id_2dc81afb",
+      "table": "bug_attachments",
+      "unique": false,
+      "method": "btree",
+      "cols": "bug_id",
+      "where": null
+    },
+    {
+      "name": "bug_attachments_created_at_0fdfac7f",
+      "table": "bug_attachments",
+      "unique": false,
+      "method": "btree",
+      "cols": "created_at",
+      "where": null
+    },
+    {
+      "name": "bugs_created_at_652f5174",
+      "table": "bugs",
+      "unique": false,
+      "method": "btree",
+      "cols": "created_at",
+      "where": null
+    },
+    {
+      "name": "bugs_created_by_id_58f97cef",
+      "table": "bugs",
+      "unique": false,
+      "method": "btree",
+      "cols": "created_by_id",
+      "where": null
+    },
+    {
+      "name": "bugs_severity_55358db1",
+      "table": "bugs",
+      "unique": false,
+      "method": "btree",
+      "cols": "severity",
+      "where": null
+    },
+    {
+      "name": "bugs_severity_55358db1_like",
+      "table": "bugs",
+      "unique": false,
+      "method": "btree",
+      "cols": "severity varchar_pattern_ops",
+      "where": null
+    },
+    {
+      "name": "bugs_updated_by_id_7fd05992",
+      "table": "bugs",
+      "unique": false,
+      "method": "btree",
+      "cols": "updated_by_id",
+      "where": null
+    },
+    {
+      "name": "claim_details_claim_id_37e322b0",
+      "table": "claim_details",
+      "unique": false,
+      "method": "btree",
+      "cols": "claim_id",
+      "where": null
+    },
+    {
+      "name": "claim_details_created_at_f249a834",
+      "table": "claim_details",
+      "unique": false,
+      "method": "btree",
+      "cols": "created_at",
+      "where": null
+    },
+    {
+      "name": "claim_details_is_latest_857b812a",
+      "table": "claim_details",
+      "unique": false,
+      "method": "btree",
+      "cols": "is_latest",
+      "where": null
+    },
+    {
+      "name": "claim_practice_resolved_idx",
+      "table": "claims",
+      "unique": false,
+      "method": "btree",
+      "cols": "practice_id, resolved_at",
+      "where": null
+    },
+    {
+      "name": "claim_resolved_flag_idx",
+      "table": "claims",
+      "unique": false,
+      "method": "btree",
+      "cols": "is_resolved_as_not_present",
+      "where": null
+    },
+    {
+      "name": "claims_created_at_c77d3036",
+      "table": "claims",
+      "unique": false,
+      "method": "btree",
+      "cols": "created_at",
+      "where": null
+    },
+    {
+      "name": "claims_external_id_9ce87956",
+      "table": "claims",
+      "unique": false,
+      "method": "btree",
+      "cols": "external_id",
+      "where": null
+    },
+    {
+      "name": "claims_external_id_9ce87956_like",
+      "table": "claims",
+      "unique": false,
+      "method": "btree",
+      "cols": "external_id varchar_pattern_ops",
+      "where": null
+    },
+    {
+      "name": "claims_patient_created_idx",
+      "table": "claims",
+      "unique": false,
+      "method": "btree",
+      "cols": "patient_id, created_at",
+      "where": null
+    },
+    {
+      "name": "claims_patient_dos_idx",
+      "table": "claims",
+      "unique": false,
+      "method": "btree",
+      "cols": "patient_id, date_of_service",
+      "where": null
+    },
+    {
+      "name": "claims_patient_external_id_6836dfda",
+      "table": "claims",
+      "unique": false,
+      "method": "btree",
+      "cols": "patient_external_id",
+      "where": null
+    },
+    {
+      "name": "claims_patient_external_id_6836dfda_like",
+      "table": "claims",
+      "unique": false,
+      "method": "btree",
+      "cols": "patient_external_id varchar_pattern_ops",
+      "where": null
+    },
+    {
+      "name": "claims_patient_id_b3f347c1",
+      "table": "claims",
+      "unique": false,
+      "method": "btree",
+      "cols": "patient_id",
+      "where": null
+    },
+    {
+      "name": "claims_patient_idx",
+      "table": "claims",
+      "unique": false,
+      "method": "btree",
+      "cols": "patient_id",
+      "where": null
+    },
+    {
+      "name": "claims_patient_unresolved_idx",
+      "table": "claims",
+      "unique": false,
+      "method": "btree",
+      "cols": "patient_id, is_resolved_as_not_present, total_due, total_paid",
+      "where": null
+    },
+    {
+      "name": "claims_payments_claim_id_545f04a6",
+      "table": "claims_payments",
+      "unique": false,
+      "method": "btree",
+      "cols": "claim_id",
+      "where": null
+    },
+    {
+      "name": "claims_payments_payment_id_1c7f25d5",
+      "table": "claims_payments",
+      "unique": false,
+      "method": "btree",
+      "cols": "payment_id",
+      "where": null
+    },
+    {
+      "name": "claims_practice_id_edf2624f",
+      "table": "claims",
+      "unique": false,
+      "method": "btree",
+      "cols": "practice_id",
+      "where": null
+    },
+    {
+      "name": "claims_resolved_at_5a244777",
+      "table": "claims",
+      "unique": false,
+      "method": "btree",
+      "cols": "resolved_at",
+      "where": null
+    },
+    {
+      "name": "comm_template_lookup_idx",
+      "table": "communication_templates",
+      "unique": false,
+      "method": "btree",
+      "cols": "template_name, channel, language",
+      "where": null
+    },
+    {
+      "name": "communication_templates_channel_08f7d659",
+      "table": "communication_templates",
+      "unique": false,
+      "method": "btree",
+      "cols": "channel",
+      "where": null
+    },
+    {
+      "name": "communication_templates_channel_08f7d659_like",
+      "table": "communication_templates",
+      "unique": false,
+      "method": "btree",
+      "cols": "channel varchar_pattern_ops",
+      "where": null
+    },
+    {
+      "name": "communication_templates_language_54200dd5",
+      "table": "communication_templates",
+      "unique": false,
+      "method": "btree",
+      "cols": "language",
+      "where": null
+    },
+    {
+      "name": "communication_templates_language_54200dd5_like",
+      "table": "communication_templates",
+      "unique": false,
+      "method": "btree",
+      "cols": "language varchar_pattern_ops",
+      "where": null
+    },
+    {
+      "name": "communication_templates_template_name_a689e6a7",
+      "table": "communication_templates",
+      "unique": false,
+      "method": "btree",
+      "cols": "template_name",
+      "where": null
+    },
+    {
+      "name": "communication_templates_template_name_a689e6a7_like",
+      "table": "communication_templates",
+      "unique": false,
+      "method": "btree",
+      "cols": "template_name varchar_pattern_ops",
+      "where": null
+    },
+    {
+      "name": "communication_templates_variant_60060766",
+      "table": "communication_templates",
+      "unique": false,
+      "method": "btree",
+      "cols": "variant",
+      "where": null
+    },
+    {
+      "name": "communication_templates_variant_60060766_like",
+      "table": "communication_templates",
+      "unique": false,
+      "method": "btree",
+      "cols": "variant varchar_pattern_ops",
+      "where": null
+    },
+    {
+      "name": "communication_timeline_communication_event_type_953a087e",
+      "table": "communication_timeline",
+      "unique": false,
+      "method": "btree",
+      "cols": "communication_event_type",
+      "where": null
+    },
+    {
+      "name": "communication_timeline_communication_event_type_953a087e_like",
+      "table": "communication_timeline",
+      "unique": false,
+      "method": "btree",
+      "cols": "communication_event_type varchar_pattern_ops",
+      "where": null
+    },
+    {
+      "name": "communication_timeline_new_communication_id_7555726b",
+      "table": "communication_timeline",
+      "unique": false,
+      "method": "btree",
+      "cols": "new_communication_id",
+      "where": null
+    },
+    {
+      "name": "communication_timeline_patient_timeline_id_29c4b36b",
+      "table": "communication_timeline",
+      "unique": false,
+      "method": "btree",
+      "cols": "patient_timeline_id",
+      "where": null
+    },
+    {
+      "name": "communication_timeline_previous_communication_id_1068c9fb",
+      "table": "communication_timeline",
+      "unique": false,
+      "method": "btree",
+      "cols": "previous_communication_id",
+      "where": null
+    },
+    {
+      "name": "conversatio_read_at_cbc8ff_idx",
+      "table": "conversation_messages",
+      "unique": false,
+      "method": "btree",
+      "cols": "read_at",
+      "where": null
+    },
+    {
+      "name": "conversatio_sender__1fea74_idx",
+      "table": "conversation_messages",
+      "unique": false,
+      "method": "btree",
+      "cols": "sender_type",
+      "where": null
+    },
+    {
+      "name": "conversatio_sent_at_1e7914_idx",
+      "table": "conversation_messages",
+      "unique": false,
+      "method": "btree",
+      "cols": "sent_at",
+      "where": null
+    },
+    {
+      "name": "conversation_messages_assigned_operator_id_c3fa2ef4",
+      "table": "conversation_messages",
+      "unique": false,
+      "method": "btree",
+      "cols": "assigned_operator_id",
+      "where": null
+    },
+    {
+      "name": "conversation_messages_conversation_id_52b02ddd",
+      "table": "conversation_messages",
+      "unique": false,
+      "method": "btree",
+      "cols": "conversation_id",
+      "where": null
+    },
+    {
+      "name": "conversation_messages_message_id_14f81320_like",
+      "table": "conversation_messages",
+      "unique": false,
+      "method": "btree",
+      "cols": "message_id varchar_pattern_ops",
+      "where": null
+    },
+    {
+      "name": "conversation_messages_parent_message_id_07be6845",
+      "table": "conversation_messages",
+      "unique": false,
+      "method": "btree",
+      "cols": "parent_message_id",
+      "where": null
+    },
+    {
+      "name": "edi835_adjustments_claim_id_e2115356",
+      "table": "edi835_adjustments",
+      "unique": false,
+      "method": "btree",
+      "cols": "claim_id",
+      "where": null
+    },
+    {
+      "name": "edi835_adjustments_created_at_9995fadf",
+      "table": "edi835_adjustments",
+      "unique": false,
+      "method": "btree",
+      "cols": "created_at",
+      "where": null
+    },
+    {
+      "name": "edi835_adjustments_service_id_0767f204",
+      "table": "edi835_adjustments",
+      "unique": false,
+      "method": "btree",
+      "cols": "service_id",
+      "where": null
+    },
+    {
+      "name": "edi835_claims_claim_id_770b3e55",
+      "table": "edi835_claims",
+      "unique": false,
+      "method": "btree",
+      "cols": "claim_id",
+      "where": null
+    },
+    {
+      "name": "edi835_claims_claim_id_770b3e55_like",
+      "table": "edi835_claims",
+      "unique": false,
+      "method": "btree",
+      "cols": "claim_id varchar_pattern_ops",
+      "where": null
+    },
+    {
+      "name": "edi835_claims_core_claim_id_25c278ce",
+      "table": "edi835_claims",
+      "unique": false,
+      "method": "btree",
+      "cols": "core_claim_id",
+      "where": null
+    },
+    {
+      "name": "edi835_claims_created_at_59ebc4af",
+      "table": "edi835_claims",
+      "unique": false,
+      "method": "btree",
+      "cols": "created_at",
+      "where": null
+    },
+    {
+      "name": "edi835_claims_practice_id_23346405",
+      "table": "edi835_claims",
+      "unique": false,
+      "method": "btree",
+      "cols": "practice_id",
+      "where": null
+    },
+    {
+      "name": "edi835_practices_created_at_0b6daa2f",
+      "table": "edi835_practices",
+      "unique": false,
+      "method": "btree",
+      "cols": "created_at",
+      "where": null
+    },
+    {
+      "name": "edi835_practices_name_e48dda29",
+      "table": "edi835_practices",
+      "unique": false,
+      "method": "btree",
+      "cols": "name",
+      "where": null
+    },
+    {
+      "name": "edi835_practices_name_e48dda29_like",
+      "table": "edi835_practices",
+      "unique": false,
+      "method": "btree",
+      "cols": "name varchar_pattern_ops",
+      "where": null
+    },
+    {
+      "name": "edi835_practices_practice_id_fb9ae94d",
+      "table": "edi835_practices",
+      "unique": false,
+      "method": "btree",
+      "cols": "practice_id",
+      "where": null
+    },
+    {
+      "name": "edi835_practices_practice_id_fb9ae94d_like",
+      "table": "edi835_practices",
+      "unique": false,
+      "method": "btree",
+      "cols": "practice_id varchar_pattern_ops",
+      "where": null
+    },
+    {
+      "name": "edi835_practices_practice_master_id_10d84b54",
+      "table": "edi835_practices",
+      "unique": false,
+      "method": "btree",
+      "cols": "practice_master_id",
+      "where": null
+    },
+    {
+      "name": "edi835_services_claim_id_c7fc58f5",
+      "table": "edi835_services",
+      "unique": false,
+      "method": "btree",
+      "cols": "claim_id",
+      "where": null
+    },
+    {
+      "name": "edi835_services_created_at_0a712ad5",
+      "table": "edi835_services",
+      "unique": false,
+      "method": "btree",
+      "cols": "created_at",
+      "where": null
+    },
+    {
+      "name": "file_histories_created_at_31519949",
+      "table": "file_histories",
+      "unique": false,
+      "method": "btree",
+      "cols": "created_at",
+      "where": null
+    },
+    {
+      "name": "file_histories_created_by_id_795d7299",
+      "table": "file_histories",
+      "unique": false,
+      "method": "btree",
+      "cols": "created_by_id",
+      "where": null
+    },
+    {
+      "name": "file_histories_file_name_c58c4388",
+      "table": "file_histories",
+      "unique": false,
+      "method": "btree",
+      "cols": "file_name",
+      "where": null
+    },
+    {
+      "name": "file_histories_file_name_c58c4388_like",
+      "table": "file_histories",
+      "unique": false,
+      "method": "btree",
+      "cols": "file_name varchar_pattern_ops",
+      "where": null
+    },
+    {
+      "name": "file_histories_practice_id_14836ecd",
+      "table": "file_histories",
+      "unique": false,
+      "method": "btree",
+      "cols": "practice_id",
+      "where": null
+    },
+    {
+      "name": "file_proces_created_7d121f_idx",
+      "table": "file_processing",
+      "unique": false,
+      "method": "btree",
+      "cols": "created_at",
+      "where": null
+    },
+    {
+      "name": "file_proces_file_na_ac4945_idx",
+      "table": "file_processing",
+      "unique": false,
+      "method": "btree",
+      "cols": "file_name",
+      "where": null
+    },
+    {
+      "name": "file_proces_status_07cb66_idx",
+      "table": "file_processing",
+      "unique": false,
+      "method": "btree",
+      "cols": "status",
+      "where": null
+    },
+    {
+      "name": "file_processing_batch_id_539c5096",
+      "table": "file_processing",
+      "unique": false,
+      "method": "btree",
+      "cols": "batch_id",
+      "where": null
+    },
+    {
+      "name": "file_processing_created_at_32a24a06",
+      "table": "file_processing",
+      "unique": false,
+      "method": "btree",
+      "cols": "created_at",
+      "where": null
+    },
+    {
+      "name": "file_processing_file_name_bacdccbd",
+      "table": "file_processing",
+      "unique": false,
+      "method": "btree",
+      "cols": "file_name",
+      "where": null
+    },
+    {
+      "name": "file_processing_file_name_bacdccbd_like",
+      "table": "file_processing",
+      "unique": false,
+      "method": "btree",
+      "cols": "file_name varchar_pattern_ops",
+      "where": null
+    },
+    {
+      "name": "file_processing_status_36010551",
+      "table": "file_processing",
+      "unique": false,
+      "method": "btree",
+      "cols": "status",
+      "where": null
+    },
+    {
+      "name": "file_processing_status_36010551_like",
+      "table": "file_processing",
+      "unique": false,
+      "method": "btree",
+      "cols": "status varchar_pattern_ops",
+      "where": null
+    },
+    {
+      "name": "file_processing_updated_at_d48ebe67",
+      "table": "file_processing",
+      "unique": false,
+      "method": "btree",
+      "cols": "updated_at",
+      "where": null
+    },
+    {
+      "name": "file_upload_batch_created_at_5cb3fbb2",
+      "table": "file_upload_batch",
+      "unique": false,
+      "method": "btree",
+      "cols": "created_at",
+      "where": null
+    },
+    {
+      "name": "file_upload_batch_uploaded_by_id_8daa8dbb",
+      "table": "file_upload_batch",
+      "unique": false,
+      "method": "btree",
+      "cols": "uploaded_by_id",
+      "where": null
+    },
+    {
+      "name": "graphql_ratelimit_user_window_idx",
+      "table": "graphql_api_rate_limit_window",
+      "unique": false,
+      "method": "btree",
+      "cols": "resolved_user_key, window_start",
+      "where": null
+    },
+    {
+      "name": "incorrect_a_practic_6b1a0d_idx",
+      "table": "incorrect_address_info",
+      "unique": false,
+      "method": "btree",
+      "cols": "practice_id, created_at",
+      "where": null
+    },
+    {
+      "name": "incorrect_address_info_created_at_c91e4c67",
+      "table": "incorrect_address_info",
+      "unique": false,
+      "method": "btree",
+      "cols": "created_at",
+      "where": null
+    },
+    {
+      "name": "incorrect_address_info_patient_id_878d984b",
+      "table": "incorrect_address_info",
+      "unique": false,
+      "method": "btree",
+      "cols": "patient_id",
+      "where": null
+    },
+    {
+      "name": "incorrect_address_info_practice_id_79581ee2",
+      "table": "incorrect_address_info",
+      "unique": false,
+      "method": "btree",
+      "cols": "practice_id",
+      "where": null
+    },
+    {
+      "name": "incorrect_address_info_source_b26075bc",
+      "table": "incorrect_address_info",
+      "unique": false,
+      "method": "btree",
+      "cols": "source",
+      "where": null
+    },
+    {
+      "name": "incorrect_address_info_source_b26075bc_like",
+      "table": "incorrect_address_info",
+      "unique": false,
+      "method": "btree",
+      "cols": "source varchar_pattern_ops",
+      "where": null
+    },
+    {
+      "name": "lang_pref_created_at_idx",
+      "table": "language_preference_reports",
+      "unique": false,
+      "method": "btree",
+      "cols": "created_at",
+      "where": null
+    },
+    {
+      "name": "lang_pref_patient_idx",
+      "table": "language_preference_reports",
+      "unique": false,
+      "method": "btree",
+      "cols": "patient_id",
+      "where": null
+    },
+    {
+      "name": "lang_pref_practice_idx",
+      "table": "language_preference_reports",
+      "unique": false,
+      "method": "btree",
+      "cols": "practice_id",
+      "where": null
+    },
+    {
+      "name": "lang_pref_updated_by_idx",
+      "table": "language_preference_reports",
+      "unique": false,
+      "method": "btree",
+      "cols": "updated_by_id",
+      "where": null
+    },
+    {
+      "name": "language_preference_reports_created_at_c8416540",
+      "table": "language_preference_reports",
+      "unique": false,
+      "method": "btree",
+      "cols": "created_at",
+      "where": null
+    },
+    {
+      "name": "language_preference_reports_patient_id_af178811",
+      "table": "language_preference_reports",
+      "unique": false,
+      "method": "btree",
+      "cols": "patient_id",
+      "where": null
+    },
+    {
+      "name": "language_preference_reports_practice_id_7a0f59bf",
+      "table": "language_preference_reports",
+      "unique": false,
+      "method": "btree",
+      "cols": "practice_id",
+      "where": null
+    },
+    {
+      "name": "language_preference_reports_updated_by_id_be7e20a4",
+      "table": "language_preference_reports",
+      "unique": false,
+      "method": "btree",
+      "cols": "updated_by_id",
+      "where": null
+    },
+    {
+      "name": "other_timeline_patient_timeline_id_7ec63a90",
+      "table": "other_timeline",
+      "unique": false,
+      "method": "btree",
+      "cols": "patient_timeline_id",
+      "where": null
+    },
+    {
+      "name": "patient_concerns_created_at_7b4bc06f",
+      "table": "patient_concerns",
+      "unique": false,
+      "method": "btree",
+      "cols": "created_at",
+      "where": null
+    },
+    {
+      "name": "patient_concerns_patient_id_0ce83811",
+      "table": "patient_concerns",
+      "unique": false,
+      "method": "btree",
+      "cols": "patient_id",
+      "where": null
+    },
+    {
+      "name": "patient_concerns_resolved_by_id_cbad9db0",
+      "table": "patient_concerns",
+      "unique": false,
+      "method": "btree",
+      "cols": "resolved_by_id",
+      "where": null
+    },
+    {
+      "name": "patient_dob_verification_lock_subject_key_2c752a48_like",
+      "table": "patient_dob_verification_lock",
+      "unique": false,
+      "method": "btree",
+      "cols": "subject_key varchar_pattern_ops",
+      "where": null
+    },
+    {
+      "name": "patient_language_choice__preferred_language_at_ch_2ea80243_like",
+      "table": "patient_language_choice_override",
+      "unique": false,
+      "method": "btree",
+      "cols": "preferred_language_at_choice varchar_pattern_ops",
+      "where": null
+    },
+    {
+      "name": "patient_language_choice_ov_preferred_language_at_choi_2ea80243",
+      "table": "patient_language_choice_override",
+      "unique": false,
+      "method": "btree",
+      "cols": "preferred_language_at_choice",
+      "where": null
+    },
+    {
+      "name": "patient_language_choice_override_chosen_language_865c3ccc",
+      "table": "patient_language_choice_override",
+      "unique": false,
+      "method": "btree",
+      "cols": "chosen_language",
+      "where": null
+    },
+    {
+      "name": "patient_language_choice_override_chosen_language_865c3ccc_like",
+      "table": "patient_language_choice_override",
+      "unique": false,
+      "method": "btree",
+      "cols": "chosen_language varchar_pattern_ops",
+      "where": null
+    },
+    {
+      "name": "patient_language_choice_override_created_at_da6caa09",
+      "table": "patient_language_choice_override",
+      "unique": false,
+      "method": "btree",
+      "cols": "created_at",
+      "where": null
+    },
+    {
+      "name": "patient_language_choice_override_patient_id_41d38574",
+      "table": "patient_language_choice_override",
+      "unique": false,
+      "method": "btree",
+      "cols": "patient_id",
+      "where": null
+    },
+    {
+      "name": "patient_otp_state_patient_id_a02d6657",
+      "table": "patient_otp_state",
+      "unique": false,
+      "method": "btree",
+      "cols": "patient_id",
+      "where": null
+    },
+    {
+      "name": "patient_timeline_created_at_fd4a8ec9",
+      "table": "patient_timeline",
+      "unique": false,
+      "method": "btree",
+      "cols": "created_at",
+      "where": null
+    },
+    {
+      "name": "patient_timeline_created_by_4bf7a7d5",
+      "table": "patient_timeline",
+      "unique": false,
+      "method": "btree",
+      "cols": "created_by",
+      "where": null
+    },
+    {
+      "name": "patient_timeline_created_by_4bf7a7d5_like",
+      "table": "patient_timeline",
+      "unique": false,
+      "method": "btree",
+      "cols": "created_by varchar_pattern_ops",
+      "where": null
+    },
+    {
+      "name": "patient_timeline_created_by_id_81494a40",
+      "table": "patient_timeline",
+      "unique": false,
+      "method": "btree",
+      "cols": "created_by_id",
+      "where": null
+    },
+    {
+      "name": "patient_timeline_patient_id_f08ed6d2",
+      "table": "patient_timeline",
+      "unique": false,
+      "method": "btree",
+      "cols": "patient_id",
+      "where": null
+    },
+    {
+      "name": "patient_timeline_practice_id_98d0ac43",
+      "table": "patient_timeline",
+      "unique": false,
+      "method": "btree",
+      "cols": "practice_id",
+      "where": null
+    },
+    {
+      "name": "patients_address_updated_at_20e336be",
+      "table": "patients",
+      "unique": false,
+      "method": "btree",
+      "cols": "address_updated_at",
+      "where": null
+    },
+    {
+      "name": "patients_communication_approach_id_e13643b8",
+      "table": "patients",
+      "unique": false,
+      "method": "btree",
+      "cols": "communication_approach_id",
+      "where": null
+    },
+    {
+      "name": "patients_created_at_5a79f400",
+      "table": "patients",
+      "unique": false,
+      "method": "btree",
+      "cols": "created_at",
+      "where": null
+    },
+    {
+      "name": "patients_created_by_id_4afbbf0c",
+      "table": "patients",
+      "unique": false,
+      "method": "btree",
+      "cols": "created_by_id",
+      "where": null
+    },
+    {
+      "name": "patients_email_address_b2c2900a",
+      "table": "patients",
+      "unique": false,
+      "method": "btree",
+      "cols": "email_address",
+      "where": null
+    },
+    {
+      "name": "patients_email_address_b2c2900a_like",
+      "table": "patients",
+      "unique": false,
+      "method": "btree",
+      "cols": "email_address varchar_pattern_ops",
+      "where": null
+    },
+    {
+      "name": "patients_external_id_58298b9a",
+      "table": "patients",
+      "unique": false,
+      "method": "btree",
+      "cols": "external_id",
+      "where": null
+    },
+    {
+      "name": "patients_external_id_58298b9a_like",
+      "table": "patients",
+      "unique": false,
+      "method": "btree",
+      "cols": "external_id varchar_pattern_ops",
+      "where": null
+    },
+    {
+      "name": "patients_first_outreach_date_2dc1759a",
+      "table": "patients",
+      "unique": false,
+      "method": "btree",
+      "cols": "first_outreach_date",
+      "where": null
+    },
+    {
+      "name": "patients_full_name_10f84ab3",
+      "table": "patients",
+      "unique": false,
+      "method": "btree",
+      "cols": "full_name",
+      "where": null
+    },
+    {
+      "name": "patients_full_name_10f84ab3_like",
+      "table": "patients",
+      "unique": false,
+      "method": "btree",
+      "cols": "full_name varchar_pattern_ops",
+      "where": null
+    },
+    {
+      "name": "patients_last_paper_statement_sent_at_8e946a05",
+      "table": "patients",
+      "unique": false,
+      "method": "btree",
+      "cols": "last_paper_statement_sent_at",
+      "where": null
+    },
+    {
+      "name": "patients_paper_address_verification_status_40c578e2",
+      "table": "patients",
+      "unique": false,
+      "method": "btree",
+      "cols": "paper_address_verification_status",
+      "where": null
+    },
+    {
+      "name": "patients_paper_address_verification_status_40c578e2_like",
+      "table": "patients",
+      "unique": false,
+      "method": "btree",
+      "cols": "paper_address_verification_status varchar_pattern_ops",
+      "where": null
+    },
+    {
+      "name": "patients_paper_address_verified_at_9e5bca03",
+      "table": "patients",
+      "unique": false,
+      "method": "btree",
+      "cols": "paper_address_verified_at",
+      "where": null
+    },
+    {
+      "name": "patients_payment_portal_token_5532f9cf_like",
+      "table": "patients",
+      "unique": false,
+      "method": "btree",
+      "cols": "payment_portal_token varchar_pattern_ops",
+      "where": null
+    },
+    {
+      "name": "patients_phone_number_db7b4a9b",
+      "table": "patients",
+      "unique": false,
+      "method": "btree",
+      "cols": "phone_number",
+      "where": null
+    },
+    {
+      "name": "patients_phone_number_db7b4a9b_like",
+      "table": "patients",
+      "unique": false,
+      "method": "btree",
+      "cols": "phone_number varchar_pattern_ops",
+      "where": null
+    },
+    {
+      "name": "patients_practice_id_ec71a10f",
+      "table": "patients",
+      "unique": false,
+      "method": "btree",
+      "cols": "practice_id",
+      "where": null
+    },
+    {
+      "name": "patients_preferred_language_4e6077ba",
+      "table": "patients",
+      "unique": false,
+      "method": "btree",
+      "cols": "preferred_language",
+      "where": null
+    },
+    {
+      "name": "patients_preferred_language_4e6077ba_like",
+      "table": "patients",
+      "unique": false,
+      "method": "btree",
+      "cols": "preferred_language varchar_pattern_ops",
+      "where": null
+    },
+    {
+      "name": "patients_previous_communication_approach_id_58d5a0de",
+      "table": "patients",
+      "unique": false,
+      "method": "btree",
+      "cols": "previous_communication_approach_id",
+      "where": null
+    },
+    {
+      "name": "patients_updated_by_id_60ae9d54",
+      "table": "patients",
+      "unique": false,
+      "method": "btree",
+      "cols": "updated_by_id",
+      "where": null
+    },
+    {
+      "name": "payment_channel_idx",
+      "table": "payments",
+      "unique": false,
+      "method": "btree",
+      "cols": "communication_channel",
+      "where": null
+    },
+    {
+      "name": "payment_ext_txn_idx",
+      "table": "payments",
+      "unique": false,
+      "method": "btree",
+      "cols": "external_transaction_at",
+      "where": null
+    },
+    {
+      "name": "payment_method_idx",
+      "table": "payments",
+      "unique": false,
+      "method": "btree",
+      "cols": "payment_method",
+      "where": null
+    },
+    {
+      "name": "payment_patient_status_idx",
+      "table": "payments",
+      "unique": false,
+      "method": "btree",
+      "cols": "patient_id, payment_status",
+      "where": null
+    },
+    {
+      "name": "payment_timeline_event_idx",
+      "table": "payment_timeline",
+      "unique": false,
+      "method": "btree",
+      "cols": "payment_event_type",
+      "where": null
+    },
+    {
+      "name": "payment_timeline_patient_timeline_id_f1889ba9",
+      "table": "payment_timeline",
+      "unique": false,
+      "method": "btree",
+      "cols": "patient_timeline_id",
+      "where": null
+    },
+    {
+      "name": "payment_timeline_payment_at_ab2eef99",
+      "table": "payment_timeline",
+      "unique": false,
+      "method": "btree",
+      "cols": "payment_at",
+      "where": null
+    },
+    {
+      "name": "payment_timeline_payment_id_3a0739bd",
+      "table": "payment_timeline",
+      "unique": false,
+      "method": "btree",
+      "cols": "payment_id",
+      "where": null
+    },
+    {
+      "name": "payment_timeline_payment_idx",
+      "table": "payment_timeline",
+      "unique": false,
+      "method": "btree",
+      "cols": "payment_id, payment_at",
+      "where": null
+    },
+    {
+      "name": "payment_timeline_status_5deac4f8",
+      "table": "payment_timeline",
+      "unique": false,
+      "method": "btree",
+      "cols": "status",
+      "where": null
+    },
+    {
+      "name": "payment_timeline_status_5deac4f8_like",
+      "table": "payment_timeline",
+      "unique": false,
+      "method": "btree",
+      "cols": "status varchar_pattern_ops",
+      "where": null
+    },
+    {
+      "name": "payment_timeline_status_idx",
+      "table": "payment_timeline",
+      "unique": false,
+      "method": "btree",
+      "cols": "patient_timeline_id, status",
+      "where": null
+    },
+    {
+      "name": "payments_created_at_c267fff5",
+      "table": "payments",
+      "unique": false,
+      "method": "btree",
+      "cols": "created_at",
+      "where": null
+    },
+    {
+      "name": "payments_created_by_id_968cc366",
+      "table": "payments",
+      "unique": false,
+      "method": "btree",
+      "cols": "created_by_id",
+      "where": null
+    },
+    {
+      "name": "payments_patient_id_0c32f967",
+      "table": "payments",
+      "unique": false,
+      "method": "btree",
+      "cols": "patient_id",
+      "where": null
+    },
+    {
+      "name": "payments_payment_status_7d6b39b9",
+      "table": "payments",
+      "unique": false,
+      "method": "btree",
+      "cols": "payment_status",
+      "where": null
+    },
+    {
+      "name": "payments_payment_status_7d6b39b9_like",
+      "table": "payments",
+      "unique": false,
+      "method": "btree",
+      "cols": "payment_status varchar_pattern_ops",
+      "where": null
+    },
+    {
+      "name": "payments_transaction_id_4d63d462_like",
+      "table": "payments",
+      "unique": false,
+      "method": "btree",
+      "cols": "transaction_id varchar_pattern_ops",
+      "where": null
+    },
+    {
+      "name": "pba_timeline_conversation_id_22dfacf2",
+      "table": "pba_timeline",
+      "unique": false,
+      "method": "btree",
+      "cols": "conversation_id",
+      "where": null
+    },
+    {
+      "name": "pba_timeline_patient_timeline_id_77a9faad",
+      "table": "pba_timeline",
+      "unique": false,
+      "method": "btree",
+      "cols": "patient_timeline_id",
+      "where": null
+    },
+    {
+      "name": "pending_payments_claim_id_cdb3d6f7",
+      "table": "pending_payments",
+      "unique": false,
+      "method": "btree",
+      "cols": "claim_id",
+      "where": null
+    },
+    {
+      "name": "pending_payments_created_at_0da4dfb2",
+      "table": "pending_payments",
+      "unique": false,
+      "method": "btree",
+      "cols": "created_at",
+      "where": null
+    },
+    {
+      "name": "pending_payments_expires_at_a5cb8e91",
+      "table": "pending_payments",
+      "unique": false,
+      "method": "btree",
+      "cols": "expires_at",
+      "where": null
+    },
+    {
+      "name": "pending_payments_patient_id_e48ecefb",
+      "table": "pending_payments",
+      "unique": false,
+      "method": "btree",
+      "cols": "patient_id",
+      "where": null
+    },
+    {
+      "name": "pending_payments_payment_intent_id_12e0b31d",
+      "table": "pending_payments",
+      "unique": false,
+      "method": "btree",
+      "cols": "payment_intent_id",
+      "where": null
+    },
+    {
+      "name": "pending_payments_payment_intent_id_12e0b31d_like",
+      "table": "pending_payments",
+      "unique": false,
+      "method": "btree",
+      "cols": "payment_intent_id varchar_pattern_ops",
+      "where": null
+    },
+    {
+      "name": "pending_payments_status_ba8aa2ca",
+      "table": "pending_payments",
+      "unique": false,
+      "method": "btree",
+      "cols": "status",
+      "where": null
+    },
+    {
+      "name": "pending_payments_status_ba8aa2ca_like",
+      "table": "pending_payments",
+      "unique": false,
+      "method": "btree",
+      "cols": "status varchar_pattern_ops",
+      "where": null
+    },
+    {
+      "name": "pending_payments_transaction_id_e1cfda8c",
+      "table": "pending_payments",
+      "unique": false,
+      "method": "btree",
+      "cols": "transaction_id",
+      "where": null
+    },
+    {
+      "name": "pending_payments_transaction_id_e1cfda8c_like",
+      "table": "pending_payments",
+      "unique": false,
+      "method": "btree",
+      "cols": "transaction_id varchar_pattern_ops",
+      "where": null
+    },
+    {
+      "name": "pendpay_cl_st_exp_idx",
+      "table": "pending_payments",
+      "unique": false,
+      "method": "btree",
+      "cols": "claim_id, status, expires_at",
+      "where": null
+    },
+    {
+      "name": "pendpay_pt_st_cr_idx",
+      "table": "pending_payments",
+      "unique": false,
+      "method": "btree",
+      "cols": "patient_id, status, created_at",
+      "where": null
+    },
+    {
+      "name": "pendpay_pt_st_exp_idx",
+      "table": "pending_payments",
+      "unique": false,
+      "method": "btree",
+      "cols": "patient_id, status, expires_at",
+      "where": null
+    },
+    {
+      "name": "pendpay_st_created_idx",
+      "table": "pending_payments",
+      "unique": false,
+      "method": "btree",
+      "cols": "status, created_at",
+      "where": null
+    },
+    {
+      "name": "physical_pa_patient_9090c8_idx",
+      "table": "physical_paper_statements",
+      "unique": false,
+      "method": "btree",
+      "cols": "patient_id, statement_date",
+      "where": null
+    },
+    {
+      "name": "physical_pa_practic_03dfda_idx",
+      "table": "physical_paper_statements",
+      "unique": false,
+      "method": "btree",
+      "cols": "practice_id, statement_date",
+      "where": null
+    },
+    {
+      "name": "physical_paper_statements__physicalpaperstatement_id_f17ea9d0",
+      "table": "physical_paper_statements_claims",
+      "unique": false,
+      "method": "btree",
+      "cols": "physicalpaperstatement_id",
+      "where": null
+    },
+    {
+      "name": "physical_paper_statements_claims_claims_id_378b4a08",
+      "table": "physical_paper_statements_claims",
+      "unique": false,
+      "method": "btree",
+      "cols": "claims_id",
+      "where": null
+    },
+    {
+      "name": "physical_paper_statements_created_at_876e9c5b",
+      "table": "physical_paper_statements",
+      "unique": false,
+      "method": "btree",
+      "cols": "created_at",
+      "where": null
+    },
+    {
+      "name": "physical_paper_statements_lob_letter_id_acc765d9_like",
+      "table": "physical_paper_statements",
+      "unique": false,
+      "method": "btree",
+      "cols": "lob_letter_id varchar_pattern_ops",
+      "where": null
+    },
+    {
+      "name": "physical_paper_statements_patient_id_3f826015",
+      "table": "physical_paper_statements",
+      "unique": false,
+      "method": "btree",
+      "cols": "patient_id",
+      "where": null
+    },
+    {
+      "name": "physical_paper_statements_practice_id_b69c2f1a",
+      "table": "physical_paper_statements",
+      "unique": false,
+      "method": "btree",
+      "cols": "practice_id",
+      "where": null
+    },
+    {
+      "name": "physical_paper_statements_statement_date_dbef3dda",
+      "table": "physical_paper_statements",
+      "unique": false,
+      "method": "btree",
+      "cols": "statement_date",
+      "where": null
+    },
+    {
+      "name": "physical_paper_statements_status_aa429a5c",
+      "table": "physical_paper_statements",
+      "unique": false,
+      "method": "btree",
+      "cols": "status",
+      "where": null
+    },
+    {
+      "name": "physical_paper_statements_status_aa429a5c_like",
+      "table": "physical_paper_statements",
+      "unique": false,
+      "method": "btree",
+      "cols": "status varchar_pattern_ops",
+      "where": null
+    },
+    {
+      "name": "practice_created_idx",
+      "table": "patients",
+      "unique": false,
+      "method": "btree",
+      "cols": "practice_id, external_id",
+      "where": null
+    },
+    {
+      "name": "practice_ma_practic_2a8a3e_idx",
+      "table": "practice_master",
+      "unique": false,
+      "method": "btree",
+      "cols": "practice_id_835, location_835",
+      "where": null
+    },
+    {
+      "name": "practice_ma_practic_bc8e82_idx",
+      "table": "practice_master",
+      "unique": false,
+      "method": "btree",
+      "cols": "practice_id_835, location_835, practice_name",
+      "where": null
+    },
+    {
+      "name": "practice_master_location_835_234e47e0",
+      "table": "practice_master",
+      "unique": false,
+      "method": "btree",
+      "cols": "location_835",
+      "where": null
+    },
+    {
+      "name": "practice_master_location_835_234e47e0_like",
+      "table": "practice_master",
+      "unique": false,
+      "method": "btree",
+      "cols": "location_835 varchar_pattern_ops",
+      "where": null
+    },
+    {
+      "name": "practice_master_platform_c2a84806",
+      "table": "practice_master",
+      "unique": false,
+      "method": "btree",
+      "cols": "platform",
+      "where": null
+    },
+    {
+      "name": "practice_master_platform_c2a84806_like",
+      "table": "practice_master",
+      "unique": false,
+      "method": "btree",
+      "cols": "platform varchar_pattern_ops",
+      "where": null
+    },
+    {
+      "name": "practice_master_practice_id_835_e043bdb1",
+      "table": "practice_master",
+      "unique": false,
+      "method": "btree",
+      "cols": "practice_id_835",
+      "where": null
+    },
+    {
+      "name": "practice_master_practice_id_835_e043bdb1_like",
+      "table": "practice_master",
+      "unique": false,
+      "method": "btree",
+      "cols": "practice_id_835 varchar_pattern_ops",
+      "where": null
+    },
+    {
+      "name": "practice_timeline_created_at_7ac4e365",
+      "table": "practice_timeline",
+      "unique": false,
+      "method": "btree",
+      "cols": "created_at",
+      "where": null
+    },
+    {
+      "name": "practice_timeline_created_by_id_ee75bc8e",
+      "table": "practice_timeline",
+      "unique": false,
+      "method": "btree",
+      "cols": "created_by_id",
+      "where": null
+    },
+    {
+      "name": "practice_timeline_practice_id_e01e28bb",
+      "table": "practice_timeline",
+      "unique": false,
+      "method": "btree",
+      "cols": "practice_id",
+      "where": null
+    },
+    {
+      "name": "practice_timeline_updated_by_id_07eefb3b",
+      "table": "practice_timeline",
+      "unique": false,
+      "method": "btree",
+      "cols": "updated_by_id",
+      "where": null
+    },
+    {
+      "name": "practices_created_at_3df5165c",
+      "table": "practices",
+      "unique": false,
+      "method": "btree",
+      "cols": "created_at",
+      "where": null
+    },
+    {
+      "name": "practices_created_by_id_1920fa71",
+      "table": "practices",
+      "unique": false,
+      "method": "btree",
+      "cols": "created_by_id",
+      "where": null
+    },
+    {
+      "name": "practices_external_id_384c7276_like",
+      "table": "practices",
+      "unique": false,
+      "method": "btree",
+      "cols": "external_id varchar_pattern_ops",
+      "where": null
+    },
+    {
+      "name": "practices_min_date_of_service_022bd9ed",
+      "table": "practices",
+      "unique": false,
+      "method": "btree",
+      "cols": "min_date_of_service",
+      "where": null
+    },
+    {
+      "name": "practices_name_3b4eb6fc",
+      "table": "practices",
+      "unique": false,
+      "method": "btree",
+      "cols": "name",
+      "where": null
+    },
+    {
+      "name": "practices_name_3b4eb6fc_like",
+      "table": "practices",
+      "unique": false,
+      "method": "btree",
+      "cols": "name varchar_pattern_ops",
+      "where": null
+    },
+    {
+      "name": "practices_paper_statement_schedule_type_ce5a6248",
+      "table": "practices",
+      "unique": false,
+      "method": "btree",
+      "cols": "paper_statement_schedule_type",
+      "where": null
+    },
+    {
+      "name": "practices_paper_statement_schedule_type_ce5a6248_like",
+      "table": "practices",
+      "unique": false,
+      "method": "btree",
+      "cols": "paper_statement_schedule_type varchar_pattern_ops",
+      "where": null
+    },
+    {
+      "name": "practices_platform_9ec3f47a",
+      "table": "practices",
+      "unique": false,
+      "method": "btree",
+      "cols": "platform",
+      "where": null
+    },
+    {
+      "name": "practices_platform_9ec3f47a_like",
+      "table": "practices",
+      "unique": false,
+      "method": "btree",
+      "cols": "platform varchar_pattern_ops",
+      "where": null
+    },
+    {
+      "name": "practices_updated_by_id_6a6deedb",
+      "table": "practices",
+      "unique": false,
+      "method": "btree",
+      "cols": "updated_by_id",
+      "where": null
+    },
+    {
+      "name": "reminders_timeline_patient_timeline_id_cadba4cc",
+      "table": "reminders_timeline",
+      "unique": false,
+      "method": "btree",
+      "cols": "patient_timeline_id",
+      "where": null
+    },
+    {
+      "name": "reminders_timeline_reminder_date_4649941c",
+      "table": "reminders_timeline",
+      "unique": false,
+      "method": "btree",
+      "cols": "reminder_date",
+      "where": null
+    },
+    {
+      "name": "score_board_daily_data_created_at_eab00dff",
+      "table": "score_board_daily_data",
+      "unique": false,
+      "method": "btree",
+      "cols": "created_at",
+      "where": null
+    },
+    {
+      "name": "score_board_daily_data_practice_id_a38462f0",
+      "table": "score_board_daily_data",
+      "unique": false,
+      "method": "btree",
+      "cols": "practice_id",
+      "where": null
+    },
+    {
+      "name": "unique_chat_window_draft_per_patient_practice",
+      "table": "agent_conversation",
+      "unique": true,
+      "method": "btree",
+      "cols": "patient_id, practice_id, channel",
+      "where": "(((status)::text = 'DRAFT'::text) AND ((channel)::text = 'CHAT_WINDOW'::text))"
+    },
+    {
+      "name": "users_email_0ea73cca_like",
+      "table": "users",
+      "unique": false,
+      "method": "btree",
+      "cols": "email varchar_pattern_ops",
+      "where": null
+    },
+    {
+      "name": "users_practices_practices_id_479a09ef",
+      "table": "users_practices",
+      "unique": false,
+      "method": "btree",
+      "cols": "practices_id",
+      "where": null
+    },
+    {
+      "name": "users_practices_users_id_bdaa8371",
+      "table": "users_practices",
+      "unique": false,
+      "method": "btree",
+      "cols": "users_id",
+      "where": null
+    }
+  ]
+}

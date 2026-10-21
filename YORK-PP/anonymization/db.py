@@ -49,7 +49,7 @@ def _safe_ident(name: str) -> str:
 # Connection helpers
 # ---------------------------------------------------------------------------
 
-def build_dsn(project_root: Optional[Path] = None) -> str:
+def build_dsn(project_root: Optional[Path] = None, db_name: Optional[str] = None) -> str:
     """Build psycopg DSN from .env file or environment variables."""
     if project_root:
         env_file = project_root / ".env"
@@ -60,14 +60,14 @@ def build_dsn(project_root: Optional[Path] = None) -> str:
     else:
         load_dotenv()
 
-    db_name = os.getenv("POSTGRES_DB", "uatlive_local")
+    target_db = db_name or os.getenv("POSTGRES_DB", "uatlive_local")
     db_user = os.getenv("POSTGRES_USER", "postgres")
     db_pass = os.getenv("POSTGRES_PASSWORD", "postgres")
     db_host = os.getenv("DB_HOST", "localhost")
     db_port = os.getenv("HOST_DB_PORT", "5434")
 
     return (
-        f"host={db_host} port={db_port} dbname={db_name} "
+        f"host={db_host} port={db_port} dbname={target_db} "
         f"user={db_user} password={db_pass}"
     )
 
@@ -91,7 +91,9 @@ def verify_local_target(conn: psycopg.Connection) -> str:
 
     is_local_db = (
         "uatlive_local" in db_name
+        or "uatlive_test" in db_name
         or db_name.endswith("_local")
+        or db_name.endswith("_test")
         or db_name.endswith("_dev")
     )
     is_local_host = (

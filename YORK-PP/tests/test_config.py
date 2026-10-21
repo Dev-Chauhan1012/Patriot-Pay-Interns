@@ -83,15 +83,22 @@ class TestTwilioConfig:
     def test_all_twilio_modes_have_numbers(self):
         for mode in TwilioPhoneMode:
             assert mode in TWILIO_NUMBERS
-            assert TWILIO_NUMBERS[mode].startswith("+")
+            assert len(TWILIO_NUMBERS[mode]) == 10
+            assert TWILIO_NUMBERS[mode].isdigit()
 
     def test_from_sender_number_documented(self):
-        """The From/sender test number must be +15005550006 per Twilio docs."""
-        assert TWILIO_NUMBERS[TwilioPhoneMode.TEST_FROM_SENDER] == "+15005550006"
+        """The From/sender test number must be 10 digits (5005550006) per official schema."""
+        assert TWILIO_NUMBERS[TwilioPhoneMode.TEST_FROM_SENDER] == "5005550006"
 
     def test_placeholder_is_non_dialable(self):
-        """Placeholder must use non-dialable prefix (+1000...)."""
-        assert TWILIO_NUMBERS[TwilioPhoneMode.PLACEHOLDER] == "+10005550000"
+        """Placeholder must use non-dialable 10-digit number (0005550000)."""
+        assert TWILIO_NUMBERS[TwilioPhoneMode.PLACEHOLDER] == "0005550000"
+
+    def test_generated_columns_not_in_approved_policies(self):
+        """patients.full_name and users.full_name must NOT be in approved policies (GENERATED ALWAYS AS ... STORED)."""
+        policy_pairs = {(p.table, p.column) for p in APPROVED_COLUMN_POLICIES}
+        assert ("patients", "full_name") not in policy_pairs
+        assert ("users", "full_name") not in policy_pairs
 
 
 class TestJsonKeyLists:

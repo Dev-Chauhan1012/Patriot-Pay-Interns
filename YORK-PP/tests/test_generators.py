@@ -87,8 +87,11 @@ class TestPhoneGeneration:
     def test_phone_is_string(self):
         assert isinstance(gen.generate_phone(), str)
 
-    def test_phone_starts_with_plus(self):
-        assert gen.generate_phone().startswith("+")
+    def test_phone_is_ten_digits(self):
+        """Phone must strictly be 10 digits to fit varchar(10) columns."""
+        phone = gen.generate_phone()
+        assert len(phone) == 10
+        assert phone.isdigit()
 
 
 # ---------------------------------------------------------------------------

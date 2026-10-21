@@ -1,188 +1,321 @@
-# UATLive Database PII / PHI Column Inventory & Classification
+# uatlive – PII / PHI Column Inventory
 
-**Database:** `uatlive_local` (PostgreSQL)  
-**Schema:** `public`  
-**Total Tables:** 42  
-**Snapshot Source:** Parquet snapshot exports  
-**Date:** 2026-10-19  
+Companion to `uatlive_schema.sql`. Covers all 42 tables in the snapshot.
 
-This inventory is the authoritative reference identifying all Direct Identifiers, Protected Health Information (PHI), Financial Identifiers, Secrets/Access Tokens, Workforce Data, Free-Text Fields, and Structured JSON fields across the 42 tables.
+**Basis:** classification is by column *design and meaning*, not by the values in this snapshot. The patient data in UAT looks synthetic (example.com emails, 555 numbers), but the staff emails in `users` look real, and production will hold real PHI in the same columns. Empty tables are classified from column names only and marked *(empty)*.
 
----
+## Legend
 
-## 1. Executive Classification Taxonomy
-
-| Category | Description | Policy & Treatment |
+| Code | Meaning | Examples |
 |---|---|---|
-| **Direct Identifiers (Patient)** | Explicit patient identifiers (names, emails, phones, SSN/DOBs, home addresses) | Synthetic generation via Faker & Twilio conventions; @example.com domain; preserved NULLs |
-| **Patient Business IDs** | Practice PM/EHR IDs, portal tokens, Stripe IDs, ARNs | Consistent mapped pseudonyms (e.g., `SYN-000001`); unique constraint adherence |
-| **Dates of Birth & Service** | Patient DOB and clinical service dates | Plausible DOB age ranges (18–85 yrs); coordinated uniform date shifting (47 days) |
-| **Clinical PHI** | CPT descriptions, diagnosis, visit notes | Replaced with synthetic generic clinical service descriptions |
-| **Financial Identifiers & Amounts** | Invoice URLs, payment tokens, fees, balances | URLs replaced with local dummy links; **numeric amounts preserved** to maintain financial consistency |
-| **Workforce / Staff PII** | Internal users/managers/operators | Synthetic staff names and unique `@example.com` emails |
-| **Free-Text Fields** | Unstructured chat, tickets, summaries, error logs | Layered sanitization (known-value substitution + regex pattern masking) |
-| **Structured JSON** | JSON metadata & snapshots (stored as text) | Recursive JSON parse-traverse-sanitize-reserialize |
-| **Secrets & Links** | Pay-now URLs, chat URLs, portal tokens | Non-functional synthetic test endpoints |
-| **Non-PII / Relational Anchors** | PKs, pure FKs, enum tables, practice info | **Untouched** — must preserve database integrity and joins |
+| **DI** | Direct identifier (PII) | name, email, phone, DOB, street address |
+| **QI** | Quasi-identifier (PII when combined) | city, state, ZIP, gender, language |
+| **PHI** | Health / billing info tied to an identifiable patient (HIPAA: payment for care + identifier) | claim numbers, procedures, dates of service, balances, provider |
+| **FIN** | Financial / payment identifier | Stripe IDs, transaction IDs, invoices |
+| **SEC** | Secret, token or credential-like value | portal tokens, OTP hash, per-patient short links |
+| **FT** | Free text that may contain PII/PHI | chat messages, summaries, bug reports |
+| **STAFF** | Workforce (operator/admin) PII | staff name, email, Cognito ID |
+
+**Risk:** H = high, M = medium, L = low.
 
 ---
 
-## 2. Table-by-Table Inventory (42 Tables)
+## 1. Patient core
 
-### 1. `patients` (370 rows)
-- `first_name` — **PII** (Patient First Name) -> Faker first name
-- `middle_name` — **PII** (Patient Middle Name) -> Faker middle name / NULL
-- `last_name` — **PII** (Patient Last Name) -> Faker last name
-- `full_name` — **PII** (Patient Full Name) -> Concatenated fake first + last
-- `gender` — Demographic (MALE/FEMALE) -> Preserve enum
-- `phone_number` — **PII / Twilio Recipient** -> Twilio configurable test number (default `+10005550000`)
-- `email_address` — **PII** -> Unique `@example.com` synthetic address
-- `dob` — **PHI / Quasi-Identifier** -> Synthetic date (age 18–85)
-- `address1` — **PII** (Street Address) -> Faker street address
-- `address2` — **PII** (Unit/Suite) -> Faker unit / NULL
-- `city` — **PII** -> Faker city
-- `state` — **PII** -> Faker state abbreviation
-- `zip_code` — **PII** -> Faker zip code
-- `external_id` — **Patient Business ID** -> `SYN-{seq:06d}` (unique per practice)
-- `payment_portal_token` — **Secret / Token** -> 64-char hex token (unique constraint)
-- `short_url_email` — **Secret / Link** -> `https://test.example.com/p/{id}/email/{token}`
-- `short_url_sms` — **Secret / Link** -> `https://test.example.com/p/{id}/sms/{token}`
-- `short_url_paper` — **Secret / Link** -> `https://test.example.com/p/{id}/paper/{token}`
-- `stripe_customer_id` — **Financial ID** -> `cus_TEST{hex}`
-- `state_machine_arn` — **System Identifier** -> Synthetic ARN placeholder
-- *Relational / Metadata (Preserved):* `id`, `practice_id`, `communication_approach_id`, `previous_communication_approach_id`, `created_by_id`, `updated_by_id`, `created_at`, `updated_at`, `cell_line_type`, `preferred_language`, `arn_count`, `address_updated_at`, `first_outreach_date`, `last_paper_statement_sent_at`, `paper_address_verification_status`, `paper_address_verified_at`, `email_opt_out_at`, `sms_opt_out_at`, `call_opt_out_at`, `paper_opt_in_at`, `terms_accepted_at`, `prediction`.
+### `patients`
+| Column | Class | Risk | Notes |
+|---|---|---|---|
+| external_id | DI/PHI | H | Patient account/MRN number in the practice's PM system |
+| first_name, middle_name, last_name, full_name | DI | H | |
+| dob | DI/PHI | H | |
+| gender | QI | M | |
+| phone_number | DI | H | |
+| email_address | DI | H | |
+| address1, address2 | DI | H | |
+| city, state, zip_code | QI | M | ZIP is a HIPAA identifier |
+| preferred_language | QI | L | |
+| cell_line_type | QI | L | Phone-line type, tied to the number |
+| email_opt_out_at, sms_opt_out_at, call_opt_out_at, paper_opt_in_at, terms_accepted_at | QI | M | Consent records tied to an individual |
+| first_outreach_date, address_updated_at | QI | L | Dates linked to a patient (HIPAA date elements) |
+| last_paper_statement_sent_at, paper_address_verified_at, paper_address_verification_status | QI | L | Statement/verification state per patient |
+| prediction | PHI | M | Derived payment/propensity prediction about the patient (currently null) |
+| payment_portal_token | SEC | H | Grants access to the patient's payment portal |
+| short_url_email, short_url_sms, short_url_paper | SEC | H | Per-patient pay-now links that act as access tokens |
+| stripe_customer_id | FIN | H | Links the patient to their Stripe profile |
+| state_machine_arn | QI | L | Step Functions execution tied to the patient; internal reference |
 
-### 2. `users` (11 rows)
-- `first_name` — **Workforce PII** -> Faker first name
-- `last_name` — **Workforce PII** -> Faker last name
-- `full_name` — **Workforce PII** -> Faker full name
-- `email` — **Workforce PII** -> Unique `@example.com` email (enforcing UNIQUE)
-- `profile_picture` — **Workforce Asset** -> Set to NULL or dummy asset URL
-- *Preserved:* `id`, `cognito_sub_id`, `role`, `is_available`, `enabled`, `created_at`, `updated_at`.
+### `patient_concerns`
+| Column | Class | Risk | Notes |
+|---|---|---|---|
+| concern_description | FT/PHI | H | Patient-written text about a bill |
+| is_resolved, payment_channel, resolved_by_id, created_at | PHI | L | Linked to a patient via `patient_id` |
 
-### 3. `claims` (402 rows)
-- `patient_full_name` — **PHI / Patient Reference** -> Mapped from `patients.full_name` via `patient_id`
-- `patient_external_id` — **PHI / Business ID** -> Mapped from `patients.external_id` via `patient_id`
-- `date_of_service` — **PHI / Clinical Date** -> Coordinated shift (+47 days)
-- *Financial Balances (Preserved for Invariant Integrity):* `total_fee`, `total_insurance`, `total_network_discount`, `total_paid`, `total_manual_paid`, `total_resolved_amount`, `total_due`, `statement_total_paid`.
-- *Preserved:* `id`, `external_id`, `provider_name`, `location`, `is_resolved_as_not_present`, `resolved_at`, `patient_id`, `practice_id`, `created_at`, `updated_at`.
+### `patient_language_choice_override` *(empty)*
+| Column | Class | Risk |
+|---|---|---|
+| preferred_language_at_choice, chosen_language | QI | L |
 
-### 4. `claim_details` (634 rows)
-- `description` — **Clinical PHI** (CPT & procedure text) -> Synthetic generic CPT description
-- `date_of_service` — **PHI / Clinical Date** -> Coordinated shift (+47 days)
-- *Financial Line Amounts (Preserved):* `fee`, `insurance`, `network_discount`, `paid`, `due`.
-- *Preserved:* `id`, `is_latest`, `claim_id`, `created_at`, `updated_at`.
+### `language_preference_reports` *(empty)*
+| Column | Class | Risk |
+|---|---|---|
+| demographic_language, selected_language | QI | L |
 
-### 5. `payments` (6 rows)
-- `payment_invoice_uri` — **Financial Document URL** -> `https://test.example.com/invoices/{id}.pdf`
-- `metadata` — **Structured JSON (text)** -> Recursive sanitization of sensitive keys (names, stripe IDs, cardholder data)
-- *Financial Balances (Preserved):* `payment_amount`, `remaining_amount`, `old_patient_due`, `old_patient_insurance`, `old_patient_network_discount`, `old_patient_paid`, `old_patient_fee`.
-- *Preserved:* `id`, `transaction_id`, `payment_status`, `payment_method`, `communication_channel`, `external_transaction_at`, `first_outreach_date`, `patient_id`, `created_by_id`, `created_at`, `updated_at`.
+### `patient_otp_state` *(empty)*
+| Column | Class | Risk | Notes |
+|---|---|---|---|
+| otp_hash | SEC | H | |
+| otp_channel, otp_source, otp_generated_at, otp_expires_at, first_otp_generated_at, resend_count, wrong_attempt_count, locked_until | SEC | M | Authentication state per patient |
 
-### 6. `payment_timeline` (6 rows)
-- `payment_invoice_url` — **Financial Document URL** -> Dummy invoice URL
-- `claims_snapshot` — **Structured JSON (text)** -> Recursive sanitization of nested claim objects and patient names
-- *Preserved:* `id`, `payment_event_type`, `payment_amount`, `paid_amount`, `due_amount`, `payment_channel`, `payment_method`, `payment_at`, `payment_transaction_id`, `status`, `date_of_service`, `patient_timeline_id`, `payment_id`.
+### `patient_dob_verification_lock` *(empty)*
+| Column | Class | Risk | Notes |
+|---|---|---|---|
+| subject_key | SEC/DI | M | Likely a hashed patient/session identifier. Confirm what it contains |
+| failure_timestamps, locked_until | SEC | L | |
 
-### 7. `pending_payments` (6 rows)
-- `metadata` — **Structured JSON (text)** -> Recursive sanitization
-- *Preserved:* `id`, `transaction_id`, `payment_intent_id`, `amount`, `status`, `expires_at`, `claim_id`, `patient_id`, `created_at`, `updated_at`.
-
-### 8. `agent_conversation` (13 rows)
-- `latest_ai_summary` — **Free-Text PHI** -> Text scanner (known values + pattern replacement)
-- `last_message` — **Free-Text PHI** -> Text scanner
-- `resolved_comments` — **Free-Text PHI** -> Text scanner
-- `close_comments` — **Free-Text PHI** -> Text scanner
-- `short_web_app_link` — **Secret / Chat Link** -> `https://test.example.com/chat/{session_id}`
-- `short_web_app_link_email` — **Secret / Chat Link** -> `https://test.example.com/chat/{session_id}`
-- `short_web_app_link_sms` — **Secret / Chat Link** -> `https://test.example.com/chat/{session_id}`
-- `phone_number` — **Patient Phone** (currently 100% NULL in snapshot) -> Twilio replacement if populated
-- *Preserved:* `id`, `session_id`, `status`, `channel`, `is_ready_to_assign`, `latest_ai_summary_updated_at`, `last_message_sender_type`, `last_message_at`, `messages_count`, `resolved_at`, `closed_at`, `sms_to_chat_at`, `patient_id`, `practice_id`, `assigned_operator_id`, `created_at`, `updated_at`.
-
-### 9. `conversation_messages` (81 rows)
-- `message` — **Free-Text PHI / PII** -> Layered text scanner (patient names, phone numbers, emails)
-- *Preserved:* `id`, `sender_type`, `message_id`, `sent_at`, `read_at`, `email_provider_message_id`, `sms_provider_message_id`, `conversation_id`, `parent_message_id`, `assigned_operator_id`.
-
-### 10. `patient_concerns` (1 row)
-- `concern_description` — **Free-Text PHI** -> Text scanner
-- *Preserved:* `id`, `is_resolved`, `payment_channel`, `patient_id`, `resolved_by_id`, `created_at`, `updated_at`.
-
-### 11. `patient_timeline` (651 rows)
-- `created_by_name` — **Staff/Patient Name in Text** -> Replaced via mapped patient/staff name index
-- *Preserved:* `id`, `timeline_type`, `created_by`, `created_by_source`, `created_by_id`, `patient_id`, `practice_id`, `created_at`, `updated_at`.
-
-### 12. `reminders_timeline` (319 rows)
-- `message` — **Free-Text PII/PHI** -> Text scanner (replaces embedded names, dates, pay links)
-- *Preserved:* `id`, `reminder_date`, `reminder_event_type`, `date_of_service`, `due_amount`, `patient_timeline_id`.
-
-### 13. `other_timeline` (306 rows)
-- `message` — **Free-Text PII/PHI** -> Text scanner
-- *Preserved:* `id`, `other_event_type`, `date_of_service`, `due_amount`, `patient_timeline_id`.
-
-### 14. `pba_timeline` (17 rows)
-- `message` — **Free-Text PHI** -> Text scanner
-- `link` — **Secret / Chat Link** -> `https://test.example.com/pba/{id}`
-- *Preserved:* `id`, `pba_event_type`, `conversation_id`, `patient_timeline_id`.
-
-### 15. `bugs` (24 rows)
-- `title` — **Free-Text** (may contain patient identifiers reported by staff) -> Pattern & name scanner
-- `description` — **Free-Text** -> Pattern & name scanner
-- *Preserved:* `id`, `severity`, `bug_status`, `created_by_id`, `updated_by_id`, `created_at`, `updated_at`.
-
-### 16. `bug_attachments` (20 rows)
-- `attachment_uri` — **S3 Key / Asset Pointer** -> Replaced with dummy attachment URI
-- *Preserved:* `id`, `bug_id`, `created_at`.
-
-### 17. `file_histories` (12 rows)
-- `reason` — **Free-Text Error / Log** -> Text scanner
-- *Preserved:* `id`, `file_name`, `file_type`, `status`, `patient_count`, `active_patient_count`, `practice_id`, `created_by_id`, `created_at`, `updated_at`.
-
-### 18. `file_processing` (0 rows - empty)
-- `failure_reason` — **Free-Text** -> Text scanner (configured)
-- *Preserved:* `id`, `file_name`, `status`, `batch_id`, `created_at`, `updated_at`.
-
-### 19. `failed_migration_logs` (0 rows - empty)
-- `patient` — **Patient Name** -> Text scanner / name replacement
-- `raw_data` — **Free-Text / JSON dump** -> Text scanner
-- `error_message` — **Free-Text** -> Text scanner
-- *Preserved:* `id`, `migration_name`, `table_name`, `practice`, `created_at`.
-
-### 20. `physical_paper_statements` (0 rows - empty)
-- `error_message` — **Free-Text** -> Text scanner
-- `reason` — **Free-Text** -> Text scanner
-- `lob_metadata` — **Structured JSON (text)** -> JSON scanner
-- `pdf_url` — **Document URL** -> Dummy test PDF link
-- *Preserved:* `id`, `statement_date`, `status`, `lob_letter_id`, `last_lob_event_type`, `patient_id`, `practice_id`, `created_at`, `updated_at`.
-
-### 21. `incorrect_address_info` (0 rows - empty)
-- `address1`, `address2`, `city`, `state`, `zip_code` — **Patient Address PII** -> Faker address generators
-- `lob_response` — **Structured JSON (text)** -> JSON scanner
-- *Preserved:* `id`, `source`, `lob_status`, `lob_deliverability`, `created_at`, `patient_id`, `practice_id`.
+### `incorrect_address_info` *(empty)*
+| Column | Class | Risk | Notes |
+|---|---|---|---|
+| address1, address2 | DI | H | |
+| city, state, zip_code | QI | M | |
+| lob_response | DI | H | Raw Lob response, normally echoes the address and recipient |
+| lob_status, lob_deliverability, source | QI | L | |
 
 ---
 
-## 3. Explicitly Excluded Tables (Business Data & System Metadata)
+## 2. Claims & billing (all PHI: tied to a patient)
 
-The following tables contain **no patient or workforce PII/PHI** and are strictly preserved:
+### `claims`
+| Column | Class | Risk | Notes |
+|---|---|---|---|
+| external_id | PHI | H | Claim number |
+| patient_full_name | DI | H | |
+| patient_external_id | DI/PHI | H | Patient account/MRN |
+| date_of_service | PHI | H | |
+| provider_name | PHI | M | Treating provider |
+| location | PHI | M | Service location |
+| total_fee, total_insurance, total_network_discount, total_paid, total_manual_paid, total_resolved_amount, total_due, statement_total_paid | PHI | M | Billing amounts for an identified patient |
+| is_resolved_as_not_present, resolved_at | PHI | L | |
 
-1. `practices` (10 rows) — Healthcare provider tenant business profile (clinic address, billing phone, platform, scheduling config).
-2. `users_practices` (5 rows) — Relational junction table linking users to practices.
-3. `practice_master` (10 rows) — Master 835/EDI crosswalk table.
-4. `communication_approaches` (15 rows) — Static system cadences/rules.
-5. `communication_timeline` (3 rows) — Approach transition audit log (no PII).
-6. `claims_payments` (7 rows) — M2M allocation link between claims and payments (relational amount join).
-7. `physical_paper_statements_claims` (0 rows) — Junction table between paper statements and claims.
-8. `score_board_daily_data` (1,094 rows) — Daily practice-level aggregate metrics.
-9. `django_migrations` (22 rows) — Django framework migration log.
-10. `graphql_api_rate_limit_window` (78 rows) — Sliding window rate limit counters (`resolved_user_key`, `endpoint_key`).
-11. `communication_templates` (0 rows) — Communication template definitions.
-12. `edi835_practices` (0 rows) — EDI clearinghouse metadata.
-13. `edi835_claims` (0 rows) — EDI 835 claims remittance data.
-14. `edi835_services` (0 rows) — EDI 835 service lines.
-15. `edi835_adjustments` (0 rows) — EDI 835 adjustment codes.
-16. `file_upload_batch` (0 rows) — Batch upload metadata counters.
-17. `patient_otp_state` (0 rows) — Portal OTP hashes and throttling counters.
-18. `patient_dob_verification_lock` (0 rows) — Lock state for DOB attempts.
-19. `patient_language_choice_override` (0 rows) — Language choice codes.
-20. `language_preference_reports` (0 rows) — Language preference summary codes.
-21. `practice_timeline` (0 rows) — Practice lifecycle audit log.
+### `claim_details`
+| Column | Class | Risk | Notes |
+|---|---|---|---|
+| description | PHI | H | CPT code + procedure description, reveals the care received |
+| date_of_service | PHI | H | |
+| fee, insurance, network_discount, paid, due | PHI | M | |
+
+### `claims_payments`
+| Column | Class | Risk |
+|---|---|---|
+| amount | PHI/FIN | M |
+
+### `physical_paper_statements` *(empty)*
+| Column | Class | Risk | Notes |
+|---|---|---|---|
+| pdf_url | PHI | H | Link to the statement PDF (name, address, services, balance) |
+| lob_letter_id, lob_metadata | DI/PHI | M | Lob metadata can include recipient and statement details |
+| statement_date | PHI | M | |
+| error_message, reason | FT | M | May echo address or patient data |
+
+---
+
+## 3. Payments
+
+### `payments`
+| Column | Class | Risk | Notes |
+|---|---|---|---|
+| metadata | FIN/DI/PHI | H | Embeds the full Stripe checkout session (customer ID, invoice ID, possibly email and name), service dates and `paid_by_user_id` |
+| transaction_id | FIN | H | Stripe checkout session ID |
+| payment_invoice_uri | PHI/FIN | H | Invoice document URL |
+| payment_amount, remaining_amount | PHI/FIN | M | |
+| old_patient_fee, old_patient_insurance, old_patient_network_discount, old_patient_paid, old_patient_due | PHI | M | Patient balance snapshot |
+| payment_method, communication_channel | FIN | L | Card/cash/check type only; no card numbers are stored |
+| external_transaction_at, first_outreach_date | QI | L | |
+
+### `pending_payments`
+| Column | Class | Risk | Notes |
+|---|---|---|---|
+| transaction_id, payment_intent_id | FIN | H | Stripe identifiers |
+| amount | PHI/FIN | M | |
+| metadata | FIN | M | Practice and channel info |
+| expires_at, status | FIN | L | |
+
+---
+
+## 4. Patient timeline
+
+### `patient_timeline`
+| Column | Class | Risk | Notes |
+|---|---|---|---|
+| created_by_name | DI/STAFF | M | Name of the staff member or patient who triggered the event |
+| created_by_id | QI | M | Polymorphic: a `users.id` or a `patients.id` |
+| created_by, created_by_source, timeline_type | PHI | L | Event metadata linked to a patient |
+
+### `reminders_timeline`
+| Column | Class | Risk | Notes |
+|---|---|---|---|
+| message | FT/DI/PHI | H | Full reminder text sent to the patient: first name, balance and links |
+| date_of_service | PHI | H | |
+| due_amount | PHI | M | |
+| reminder_date, reminder_event_type | PHI | L | |
+
+### `other_timeline`
+| Column | Class | Risk | Notes |
+|---|---|---|---|
+| message | FT/PHI | H | Custom email and inquiry text, free-form |
+| date_of_service | PHI | H | |
+| due_amount | PHI | M | |
+
+### `payment_timeline`
+| Column | Class | Risk | Notes |
+|---|---|---|---|
+| claims_snapshot | DI/PHI | H | Copies of claim rows: patient name, patient ID, claim number, date of service, balances |
+| payment_transaction_id | FIN | H | |
+| payment_invoice_url | PHI/FIN | H | |
+| date_of_service | PHI | H | |
+| payment_amount, paid_amount, due_amount | PHI/FIN | M | |
+| payment_at, payment_method, payment_channel, payment_event_type, status | FIN | L | |
+
+### `pba_timeline`
+| Column | Class | Risk | Notes |
+|---|---|---|---|
+| link | SEC | M | Dashboard link to the patient's chat conversation |
+| message | FT | M | Resolution note |
+
+### `communication_timeline`
+| Column | Class | Risk |
+|---|---|---|
+| date_of_service | PHI | M |
+| communication_event_type, new_/previous_communication_id | PHI | L |
+
+---
+
+## 5. Patient chat
+
+### `agent_conversation`
+| Column | Class | Risk | Notes |
+|---|---|---|---|
+| phone_number | DI | H | |
+| latest_ai_summary | FT/PHI | H | AI summary of the patient's balance conversation |
+| last_message | FT/PHI | H | |
+| resolved_comments, close_comments | FT | M | Operator free text |
+| session_id | SEC | M | Chat session UUID |
+| short_web_app_link, short_web_app_link_email, short_web_app_link_sms | SEC | H | Per-patient chat access links |
+| sms_to_chat_at, last_message_at, resolved_at, closed_at | PHI | L | |
+
+### `conversation_messages`
+| Column | Class | Risk | Notes |
+|---|---|---|---|
+| message | FT/PHI | H | Patient, operator and AI chat content; may include HTML |
+| email_provider_message_id, sms_provider_message_id | QI | L | Provider IDs that can trace a message to a recipient |
+| message_id | QI | L | |
+| sent_at, read_at | PHI | L | |
+
+---
+
+## 6. EDI 835 remittance (all *(empty)*)
+
+### `edi835_claims`
+| Column | Class | Risk | Notes |
+|---|---|---|---|
+| patient_first_name, patient_last_name | DI | H | |
+| patient_ic, patient_icq | DI/PHI | H | Patient identification code (member/patient ID) and qualifier |
+| claim_id, icn | PHI | H | Payer claim control number, internal control number |
+| render_provider_first_name, render_provider_last_name | STAFF/DI | M | Rendering provider name |
+| render_provider_ic, render_preovider_icq | STAFF/DI | M | Provider ID (e.g. NPI). Note the typo in the real column name |
+| total_charge_amount, total_allowed_amount, total_paid_amount, total_balance | PHI | M | |
+| payment_effective_date, claim_statement_period_start, claim_statement_period_end | PHI | M | |
+| claim_status_code, description, payer_classification, was_forwarded, claim_type | PHI | L | |
+
+### `edi835_services`
+| Column | Class | Risk | Notes |
+|---|---|---|---|
+| service_code, modifier, qualifier | PHI | H | Procedure codes |
+| service_date, service_period_start, service_period_end | PHI | H | |
+| service_allowed_amount, service_charge_amount, service_paid_amount, service_balance | PHI | M | |
+| service_allowed_units, service_billed_units, lx_counter | PHI | L | |
+
+### `edi835_adjustments`
+| Column | Class | Risk |
+|---|---|---|
+| amount, group_code, group_code_description, reason_code, reason_code_description, identifier | PHI | M |
+
+---
+
+## 7. File ingestion
+
+### `failed_migration_logs` *(empty)*
+| Column | Class | Risk | Notes |
+|---|---|---|---|
+| raw_data | DI/PHI | H | Raw source rows that failed to migrate |
+| patient | DI | H | |
+| practice, error_message | FT | M | |
+
+### `file_histories`
+| Column | Class | Risk | Notes |
+|---|---|---|---|
+| file_name | QI/SEC | M | S3 key with the Cognito identity ID and the original upload file name |
+| reason | FT | M | Pydantic validation errors, which can quote bad patient values such as a DOB |
+| patient_count, active_patient_count | – | L | Aggregate counts only |
+
+### `file_processing` *(empty)*
+| Column | Class | Risk |
+|---|---|---|
+| file_name | QI | M |
+| failure_reason | FT | M |
+
+---
+
+## 8. Staff, support & platform
+
+### `users`
+| Column | Class | Risk | Notes |
+|---|---|---|---|
+| email | STAFF | H | Appears to be real addresses in this snapshot |
+| first_name, last_name, full_name | STAFF | M | |
+| cognito_sub_id | STAFF/SEC | M | Identity-provider subject ID |
+| profile_picture | STAFF | M | Image key of the person |
+| role, enabled, is_available | – | L | Not PII on their own |
+
+### `bugs`
+| Column | Class | Risk | Notes |
+|---|---|---|---|
+| title, description | FT | M | Free text; testers may paste PHI or screenshots details |
+
+### `bug_attachments`
+| Column | Class | Risk | Notes |
+|---|---|---|---|
+| attachment_uri | FT/PHI | M | Screenshots and files can show patient data |
+
+### `graphql_api_rate_limit_window`
+| Column | Class | Risk | Notes |
+|---|---|---|---|
+| resolved_user_key | QI/SEC | M | Token-derived key identifying a caller (patient or user) |
+
+---
+
+## 9. Business data (not personal on its own)
+
+These describe organisations, not individuals. They are low risk unless a practice is a sole proprietor.
+
+| Table | Columns |
+|---|---|
+| `practices` | name, email_address, address_1/2, city, state, zip_code, billing_phone_number, clinic_address_1/2, clinic_city/state/zip_code, primary_logo_uri |
+| `practice_master` | practice_name, existing_city, location_835 |
+| `edi835_practices` *(empty)* | name, address_line_1/2, city, state, zip_code, country |
+
+---
+
+## 10. Tables with no PII/PHI columns
+
+`communication_approaches`, `communication_templates` *(empty; content could hold PHI placeholders but should be templates only)*, `django_migrations`, `score_board_daily_data` (aggregate counts per practice), `users_practices`, `practice_timeline` *(empty)*, `file_upload_batch` *(empty)*, `physical_paper_statements_claims` *(empty; join table)*.
+
+---
+
+## Findings worth acting on
+
+1. **Free-text columns are the biggest unknown.** `conversation_messages.message`, `agent_conversation.latest_ai_summary`, `patient_concerns.concern_description`, `other_timeline.message`, `reminders_timeline.message` and `bugs.*` can hold anything a patient or tester types.
+2. **JSON blobs duplicate PII.** `payments.metadata` (full Stripe session) and `payment_timeline.claims_snapshot` copy names, IDs and balances, so masking or deleting a patient must reach these as well as the main tables.
+3. **Access-granting values are stored in plain text.** `patients.payment_portal_token`, the `short_url_*` columns and `agent_conversation.short_web_app_link*` act as bearer links. Treat them like passwords.
+4. **PHI appears in object-store paths.** `payment_invoice_uri` / `payment_invoice_url` and `pdf_url` point to S3 objects that likely contain patient names and balances.
+5. **Polymorphic `patient_timeline.created_by_id`** holds either a staff or a patient ID with no foreign key, so erasure or anonymisation by `users.id` alone can miss it.
+6. **Staff emails in this UAT snapshot look real.** Check whether UAT is meant to hold real staff data.

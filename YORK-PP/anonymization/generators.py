@@ -66,7 +66,7 @@ def generate_last_name() -> str:
 
 
 def generate_full_name(first: str, last: str) -> str:
-    return f"{first} {last}"
+    return f"{first} {last}"[:255]
 
 
 def generate_middle_name_or_none(original_was_null: bool) -> Optional[str]:
@@ -111,10 +111,14 @@ def is_already_anonymized_email(email: Optional[str]) -> bool:
 
 def generate_phone() -> str:
     """
-    Return the configured Twilio test phone number.
+    Return the configured Twilio test phone number (strictly 10 digits).
+    Fits varchar(10) columns without country code or hyphens.
     See config.TWILIO_PHONE_MODE and config.TWILIO_NUMBER_DESCRIPTIONS.
     """
-    return REPLACEMENT_PHONE
+    digits = "".join(c for c in str(REPLACEMENT_PHONE) if c.isdigit())
+    if len(digits) >= 10:
+        return digits[-10:]
+    return "0005550000"
 
 
 def phone_policy_description() -> str:

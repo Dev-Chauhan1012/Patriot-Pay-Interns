@@ -259,7 +259,7 @@ class AnonymizationEngine:
             updates = {
                 "first_name": rec.fake_first,
                 "last_name":  rec.fake_last,
-                "full_name":  rec.fake_full,
+                # full_name is omitted (GENERATED ALWAYS AS ... STORED)
                 "email":      rec.fake_email,
                 "profile_picture": gen.generate_staff_avatar(rec.db_id),
             }
@@ -286,7 +286,7 @@ class AnonymizationEngine:
                 "first_name":    rec.fake_first,
                 "middle_name":   rec.fake_middle,
                 "last_name":     rec.fake_last,
-                "full_name":     rec.fake_full,
+                # full_name is omitted (GENERATED ALWAYS AS ... STORED)
                 "dob":           rec.fake_dob,
                 "phone_number":  rec.fake_phone if rec.orig_phone else None,
                 "email_address": rec.fake_email if rec.orig_email else None,
@@ -949,6 +949,8 @@ Examples:
                         help="Force re-run even if a COMPLETED run exists")
     parser.add_argument("--skip-backup",   action="store_true", default=False,
                         help="Skip pg_dump backup (development use only)")
+    parser.add_argument("--db-name",       type=str, default=None,
+                        help="Target database name (default: POSTGRES_DB or uatlive_local)")
     parser.add_argument("--verbose",       action="store_true", default=False,
                         help="Enable debug logging")
     args = parser.parse_args()
@@ -962,11 +964,12 @@ Examples:
     _separator()
     _print("  UATLive PII/PHI Anonymization Engine")
     _print(f"  Mode: {'DRY-RUN' if args.dry_run else 'APPLY' if args.apply else 'VALIDATE'}")
+    _print(f"  Target DB: {args.db_name or os.getenv('POSTGRES_DB', 'uatlive_local')}")
     _print(f"  Twilio phone mode: {cfg.TWILIO_PHONE_MODE.value} -> {cfg.REPLACEMENT_PHONE}")
     _separator()
 
     # Build DSN and connect
-    dsn = dbmod.build_dsn(PROJECT_ROOT)
+    dsn = dbmod.build_dsn(PROJECT_ROOT, db_name=args.db_name)
     try:
         conn = dbmod.connect(dsn)
     except Exception as e:
@@ -1057,7 +1060,7 @@ Examples:
         try:
             backup_path = dbmod.create_backup(
                 PROJECT_ROOT,
-                db_name=os.getenv("POSTGRES_DB", "uatlive_local"),
+                db_name=args.db_name or os.getenv("POSTGRES_DB", "uatlive_local"),
                 db_user=os.getenv("POSTGRES_USER", "postgres"),
                 db_host=os.getenv("DB_HOST", "localhost"),
                 db_port=os.getenv("HOST_DB_PORT", "5434"),
