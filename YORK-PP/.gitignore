@@ -1,0 +1,36 @@
+# Environment and secret files
+.env
+*.env.local
+
+# Python artifacts and caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyd
+.Python
+env/
+venv/
+.venv/
+ENV/
+
+# Mac OS archive and metadata files
+__MACOSX/
+.DS_Store
+._*
+
+# Local database dumps, backups, and temporary exports
+*.sql
+*.sql.gz
+*.dump
+*.tar
+*.bak
+
+# Testing & temporary scratch directories
+scratch/
+.pytest_cache/
+
+# IDE and editor settings
+.idea/
+.vscode/
+*.sublime-project
+*.sublime-workspace
