@@ -117,6 +117,7 @@ _RULES: dict[str, Callable[[], str]] = {
     "fake_last_name": fake.last_name,
     "fake_phone": lambda: fake.numerify(text="20255501##"),
     "fake_email": lambda: f"{uuid4().hex[:12]}@example.com",
+    "fake_address1": fake.street_address,
     "fake_city": fake.city,
     "fake_state": fake.state_abbr,
     "fake_zip_code": fake.postcode,

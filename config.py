@@ -67,6 +67,8 @@ CONFIG: dict[str, TableConfig] = {
             "phone_number": "fake_phone",
             "email_address": "fake_email",
             "dob": "shifted_date",
+            "address1": "fake_address1",
+            "address2": "none",
             "city": "fake_city",
             "state": "fake_state",
             "zip_code": "fake_zip_code",

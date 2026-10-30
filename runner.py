@@ -164,6 +164,8 @@ class AnonymizerRunner:
                 strategies.generate_fake_value("fake_phone"),
                 fake_email,
                 shifted_dob,
+                strategies.generate_fake_value("fake_address1"),
+                None,
                 strategies.generate_fake_value("fake_city"),
                 strategies.generate_fake_value("fake_state"),
                 strategies.generate_fake_value("fake_zip_code"),
@@ -178,13 +180,15 @@ class AnonymizerRunner:
                 phone_number = %s,
                 email_address = %s,
                 dob = %s,
+                address1 = %s,
+                address2 = %s,
                 city = %s,
                 state = %s,
                 zip_code = %s
             WHERE id = %s
         """
         self.db.execute_many(sql_update, all_patient_updates)
-        print(f"  ✓ Updated all 9 direct fields for {len(rows)} patients (full_name auto-generated).")
+        print(f"  ✓ Updated all 11 direct fields for {len(rows)} patients (full_name auto-generated).")
         print(f"  ✓ Stored {len(self.name_map)} name mappings in memory.")
  
     # -------------------------------------------------------------------------
