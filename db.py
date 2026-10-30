@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 import psycopg2
 from psycopg2.extensions import connection as PgConnection, cursor as PgCursor
-from psycopg2.extras import RealDictCursor, execute_batch
+from psycopg2.extras import RealDictCursor, execute_batch, execute_values
 
 
 def _load_env_file() -> None:
@@ -76,6 +76,18 @@ class Database:
         cursor: PgCursor = self.conn.cursor()
         try:
             execute_batch(cursor, sql, param_list, page_size=page_size)
+        finally:
+            cursor.close()
+
+    def execute_values(
+        self, sql: str, param_list: list[tuple[Any, ...]], page_size: int = 1000
+    ) -> None:
+        """Run a query using inline (VALUES %s) without creating temporary tables."""
+        if not param_list:
+            return
+        cursor: PgCursor = self.conn.cursor()
+        try:
+            execute_values(cursor, sql, param_list, page_size=page_size)
         finally:
             cursor.close()
 

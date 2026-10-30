@@ -191,26 +191,12 @@ class AnonymizerRunner:
     # STEP 2: Anonymize 'claims' via SQL JOIN 
     # -------------------------------------------------------------------------
     def step2_anonymize_claims_via_join(self) -> None:
-        print("\n[Step 2/4] Anonymizing 'claims' via set-based SQL JOIN...")
+        print("\n[Step 2/4] Anonymizing 'claims' via set-based SQL JOIN (inline VALUES, no temp table)...")
 
-        # 1. Create a temporary table to hold patient date offsets
-        self.db.execute("""
-            CREATE TEMP TABLE temp_offsets (
-                patient_id INT PRIMARY KEY,
-                offset_days INT
-            ) ON COMMIT DROP;
-        """) 
+        # Turn {patient_id: offset} into a list of tuples: [(1, -45), (2, -120), ...]
+        offset_list: list[tuple[int, int]] = list(self.patient_offsets.items())
 
-        # Turn {patient_id: offset} into a list of tuples: [(1, 45), (2, -120), ...]
-        offset_list = list(self.patient_offsets.items())
-
-        # Load the offsets into the temporary table
-        self.db.execute_many(
-            "INSERT INTO temp_offsets (patient_id, offset_days) VALUES (%s, %s);",
-            offset_list
-        )
-
-        # 2. Update claims: BOTH name AND date shifted in 1 single SQL JOIN!
+        # Update claims: BOTH name AND date shifted in 1 single SQL JOIN using inline (VALUES %s)!
         #
         # Why LEAST(..., CURRENT_DATE)?
         # Although our Python offset generator only produces negative shifts (-30 to -730 days),
@@ -225,10 +211,10 @@ class AnonymizerRunner:
                     CURRENT_DATE
                 )
             FROM {self.schema}.patients p
-            JOIN temp_offsets t ON p.id = t.patient_id
+            JOIN (VALUES %s) AS t(patient_id, offset_days) ON p.id = t.patient_id
             WHERE c.patient_id = p.id;
         """
-        self.db.execute(sql_join_claims)
+        self.db.execute_values(sql_join_claims, offset_list)
         print("  ✓ Updated claims (names and shifted visit dates) via set-based SQL JOIN.")
 
         # 3. Update Doctor/Provider names (distinct bulk update)
