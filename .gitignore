@@ -30,3 +30,6 @@ AWS_PERFORMANCE_BENCHMARK.md
 DEMO_METRICS_REPORT.md
 anonymize_phi.py
 scratch/
+
+# Data snapshots (Never push to remote)
+uatlive-snapshot/
