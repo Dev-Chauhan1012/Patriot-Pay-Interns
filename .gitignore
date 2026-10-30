@@ -19,7 +19,14 @@ __pycache__/
 *.swp
 *.swo
 
-# Archives & Temporary files
+# Local database dumps and test data
+*.sql
 *.zip
 *.log
+
+# Local reports, presentations and scratch files
+presentation.html
+AWS_PERFORMANCE_BENCHMARK.md
+DEMO_METRICS_REPORT.md
+anonymize_phi.py
 scratch/
