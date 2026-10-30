@@ -236,14 +236,12 @@ class AnonymizerRunner:
             provider_updates.append((fake_provider, orig_provider))
 
         if provider_updates:
-            sql_provider_update = f"""
-                UPDATE {self.schema}.claims
-                SET provider_name = %s
-                WHERE provider_name = %s
+            sql_provider_join = f"""
+                UPDATE {self.schema}.claims c
+                SET provider_name = t.fake_provider
+                FROM (VALUES %s) AS t(fake_provider, orig_provider)
+                WHERE c.provider_name = t.orig_provider;
             """
-            self.db.execute_many(sql_provider_update, provider_updates)
-            print(f"  ✓ Updated {len(providers)} distinct provider names in bulk.")
-
     # -------------------------------------------------------------------------
     # STEP 3: Anonymize Free-Text Tables (claim_details, reminders_timeline)
     # -------------------------------------------------------------------------
