@@ -40,6 +40,11 @@ def ensure_practice_exists(database: Database, practice_id: int) -> dict:
     sys.exit(1)
 
 
+def fetch_all_registered_practices(database: Database) -> list[dict]:
+    """Retrieve all registered practices from the practices table sorted by ID."""
+    return database.fetch_all("SELECT id, name FROM practices ORDER BY id;")
+
+
 def synchronize_patient_primary_key_sequence(database: Database):
     """Synchronize the PostgreSQL auto-increment sequence with the highest current patient ID.
     
