@@ -12,68 +12,26 @@ Includes core performance benchmarks:
 - Total OS process working set RAM (ctypes / psapi on Windows)
 """
 
-import ctypes
-from ctypes import wintypes
 import json
 import sys
+
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
 if hasattr(sys.stderr, "reconfigure"):
     sys.stderr.reconfigure(encoding="utf-8")
-from time import perf_counter
-from typing import Any
+
 from db import Database
+import patient_seeder
 import strategies
 from strategies import UrlRegistry
-
-
-def get_os_peak_memory_mb() -> float | None:
-    """Return total OS process working set RAM in MB (Windows Task Manager metric)."""
-    try:
-        if sys.platform == "win32":
-            class PROCESS_MEMORY_COUNTERS(ctypes.Structure):
-                _fields_ = [
-                    ("cb", wintypes.DWORD),
-                    ("PageFaultCount", wintypes.DWORD),
-                    ("PeakWorkingSetSize", ctypes.c_size_t),
-                    ("WorkingSetSize", ctypes.c_size_t),
-                    ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
-                    ("QuotaPagedPoolUsage", ctypes.c_size_t),
-                    ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
-                    ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
-                    ("PagefileUsage", ctypes.c_size_t),
-                    ("PeakPagefileUsage", ctypes.c_size_t),
-                ]
-
-            kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-            psapi = ctypes.WinDLL("psapi", use_last_error=True)
-            psapi.GetProcessMemoryInfo.argtypes = [
-                wintypes.HANDLE,
-                ctypes.POINTER(PROCESS_MEMORY_COUNTERS),
-                wintypes.DWORD,
-            ]
-            psapi.GetProcessMemoryInfo.restype = wintypes.BOOL
-            handle = kernel32.GetCurrentProcess()
-
-            counters = PROCESS_MEMORY_COUNTERS()
-            counters.cb = ctypes.sizeof(counters)
-            if psapi.GetProcessMemoryInfo(handle, ctypes.byref(counters), counters.cb):
-                return counters.PeakWorkingSetSize / (1024 * 1024)
-        else:
-            import resource
-            peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-            return (peak * 1024) / (1024 * 1024) if sys.platform != "darwin" else peak / (1024 * 1024)
-    except Exception:
-        pass
-    return None
 
 
 class AnonymizerRunner:
     """Coordinates and executes the entire anonymization workflow."""
 
-    def __init__(self, db: Database | None = None) -> None:
-        self.db: Database = db or Database()
-        self.schema: str = self.db.schema
+    def __init__(self, db=None):
+        self.db = db or Database()
+        self.schema = self.db.schema
 
         # =====================================================================
         # SINGLE SOURCE OF TRUTH: PATIENT-SCOPED DICTIONARY
@@ -91,14 +49,14 @@ class AnonymizerRunner:
         #   when sanitizing nested cross-patient JSON in Step 4.
         #   Zero duplicate storage in memory!
         # =====================================================================
-        self.patient_name_maps: dict[int, dict[str, str]] = {}
-        self._cached_global_map: dict[str, str] | None = None
+        self.patient_name_maps = {}
+        self._cached_global_map = None
 
-        self.patient_offsets: dict[int, int] = {}
-        self.url_registry: UrlRegistry = UrlRegistry()
+        self.patient_offsets = {}
+        self.url_registry = UrlRegistry()
 
     @property
-    def global_name_map(self) -> dict[str, str]:
+    def global_name_map(self):
         """Lazy on-demand global fallback dictionary.
 
         Why does this exist?
@@ -120,13 +78,11 @@ class AnonymizerRunner:
         return self._cached_global_map
 
     @property
-    def name_map(self) -> dict[str, str]:
+    def name_map(self):
         """Backwards-compatible alias for global_name_map."""
         return self.global_name_map
 
-    def run_all(self) -> None:
-    #    
-
+    def run_all(self, auto_commit=True):
         try:
             # Step 1: Root patients table
             self.step1_anonymize_patients()
@@ -145,50 +101,72 @@ class AnonymizerRunner:
             # - DEMO MODE (Save changes to DB & pgAdmin): self.db.commit()
             # - BENCHMARK MODE (Test speed without changing DB): self.db.rollback()
             # -----------------------------------------------------------------
-            self.db.commit()
-            # self.db.rollback()  # Uncomment this to benchmark without saving changes
-            
+            if auto_commit:
+                self.db.commit()
         except Exception:
             # In case of any error, automatically roll back to protect original data
             self.db.rollback()
             raise
 
+    def scale_practice_patient_volume(
+        self, 
+        practice_id: int, 
+        target_patient_count: int, 
+        batch_size: int = 1000, 
+        is_dry_run: bool = False
+    ):
+        """Scale a specific practice to target_patient_count by inserting synthetic patients."""
+        patient_seeder.ensure_practice_exists(self.db, practice_id)
+        patient_seeder.synchronize_patient_primary_key_sequence(self.db)
+        available_approach_ids = patient_seeder.fetch_available_communication_approach_ids(self.db)
+
+        existing_patient_count = patient_seeder.count_existing_patients_by_practice(self.db, practice_id)
+        missing_patient_count = target_patient_count - existing_patient_count
+
+        newly_created_patient_count = 0
+        if missing_patient_count > 0 and not is_dry_run:
+            newly_created_patient_count = patient_seeder.generate_and_insert_synthetic_patients(
+                database=self.db,
+                practice_id=practice_id,
+                missing_patient_count=missing_patient_count,
+                available_communication_approach_ids=available_approach_ids,
+                batch_size=batch_size,
+            )
+
+        final_total_patient_count = existing_patient_count + newly_created_patient_count
+        return existing_patient_count, newly_created_patient_count, final_total_patient_count
+
     # -------------------------------------------------------------------------
     # STEP 1: Anonymize Root 'patients' in Bulk
-
-    
     # -------------------------------------------------------------------------
-    def step1_anonymize_patients(self) -> None:
-        print("\n[Step 1/4] Anonymizing root table: 'patients' in bulk...")
-
+    def step1_anonymize_patients(self):
         sql_fetch = f"""
             SELECT id, full_name, first_name, middle_name, last_name, dob, email_address
             FROM {self.schema}.patients
         """
-        rows: list[dict[str, Any]] = self.db.fetch_all(sql_fetch)
-        print(f"  Found {len(rows)} patients to anonymize.")
+        rows = self.db.fetch_all(sql_fetch)
 
-        all_patient_updates: list[tuple[Any, ...]] = []
+        all_patient_updates = []
 
         for row in rows:
-            patient_id: int = row["id"]
-            orig_full: str | None = row.get("full_name")
-            orig_first: str | None = row.get("first_name")
-            orig_last: str | None = row.get("last_name")
-            orig_email: str | None = row.get("email_address")
+            patient_id = row["id"]
+            orig_full = row.get("full_name")
+            orig_first = row.get("first_name")
+            orig_last = row.get("last_name")
+            orig_email = row.get("email_address")
 
-            fake_first: str = strategies.generate_different_value("fake_first_name", orig_first)
-            fake_middle: str = strategies.generate_fake_value("fake_first_name")
-            fake_last: str = strategies.generate_different_value("fake_last_name", orig_last)
-            fake_full: str = f"{fake_first} {fake_last}"
-            fake_email: str = strategies.generate_fake_value("fake_email")
+            fake_first = strategies.generate_different_value("fake_first_name", orig_first)
+            fake_middle = strategies.generate_fake_value("fake_first_name")
+            fake_last = strategies.generate_different_value("fake_last_name", orig_last)
+            fake_full = f"{fake_first} {fake_last}"
+            fake_email = strategies.generate_fake_value("fake_email")
 
-            offset: int = strategies.stable_date_offset(patient_id)
+            offset = strategies.stable_date_offset(patient_id)
             shifted_dob = strategies.shift_date(row.get("dob"), offset)
             self.patient_offsets[patient_id] = offset
 
             # Build this patient's private isolated name dictionary (Single Source of Truth):
-            p_map: dict[str, str] = {}
+            p_map = {}
             if orig_full:
                 p_map[orig_full] = fake_full
             if orig_first:
@@ -212,7 +190,7 @@ class AnonymizerRunner:
                 None,
                 strategies.generate_fake_value("fake_city"),
                 strategies.generate_fake_value("fake_state"),
-                strategies.generate_fake_value("fake_zip_code"),
+                strategies.generate_fake_value("fake_ziip_code"),
                 patient_id,
             ))
 
@@ -233,17 +211,13 @@ class AnonymizerRunner:
         """
         self.db.execute_many(sql_update, all_patient_updates)
         self._cached_global_map = None  # Invalidate any previous global cache
-        print(f"  ✓ Updated all 11 direct fields for {len(rows)} patients (full_name auto-generated).")
-        print(f"  ✓ Stored {len(self.patient_name_maps)} patient name dictionaries in memory (single source of truth).")
- 
+
     # -------------------------------------------------------------------------
     # STEP 2: Anonymize 'claims' via SQL JOIN 
     # -------------------------------------------------------------------------
-    def step2_anonymize_claims_via_join(self) -> None:
-        print("\n[Step 2/4] Anonymizing 'claims' via set-based SQL JOIN (inline VALUES, no temp table)...")
-
+    def step2_anonymize_claims_via_join(self):
         # Turn {patient_id: offset} into a list of tuples: [(1, -45), (2, -120), ...]
-        offset_list: list[tuple[int, int]] = list(self.patient_offsets.items())
+        offset_list = list(self.patient_offsets.items())
 
         # Update claims: BOTH name AND date shifted in 1 single SQL JOIN using inline (VALUES %s)!
         #
@@ -264,7 +238,6 @@ class AnonymizerRunner:
             WHERE c.patient_id = p.id;
         """
         self.db.execute_values(sql_join_claims, offset_list)
-        print("  ✓ Updated claims (names and shifted visit dates) via set-based SQL JOIN.")
 
         # 3. Update Doctor/Provider names (distinct bulk update)
         sql_distinct_providers = f"""
@@ -272,12 +245,12 @@ class AnonymizerRunner:
             FROM {self.schema}.claims
             WHERE provider_name IS NOT NULL
         """
-        providers: list[dict[str, Any]] = self.db.fetch_all(sql_distinct_providers)
+        providers = self.db.fetch_all(sql_distinct_providers)
 
-        provider_updates: list[tuple[Any, ...]] = []
+        provider_updates = []
         for p_row in providers:
-            orig_provider: str = p_row["provider_name"]
-            fake_provider: str = strategies.generate_fake_value("fake_provider_name")
+            orig_provider = p_row["provider_name"]
+            fake_provider = strategies.generate_fake_value("fake_provider_name")
             provider_updates.append((fake_provider, orig_provider))
 
         if provider_updates:
@@ -287,12 +260,12 @@ class AnonymizerRunner:
                 FROM (VALUES %s) AS t(fake_provider, orig_provider)
                 WHERE c.provider_name = t.orig_provider;
             """
+            self.db.execute_values(sql_provider_join, provider_updates)
+
     # -------------------------------------------------------------------------
     # STEP 3: Anonymize Free-Text Tables (claim_details, reminders_timeline)
     # -------------------------------------------------------------------------
-    def step3_anonymize_free_text(self) -> None:
-        print("\n[Step 3/4] Anonymizing free-text message tables...")
-
+    def step3_anonymize_free_text(self):
         # --- A. claim_details (description column) ---
         # Scoped to linked patient via claims table for precision and speed
         sql_fetch_cd = f"""
@@ -301,26 +274,12 @@ class AnonymizerRunner:
             LEFT JOIN {self.schema}.claims c ON cd.claim_id = c.id
             WHERE cd.description IS NOT NULL
         """
-        cd_rows: list[dict[str, Any]] = self.db.fetch_all(sql_fetch_cd)
-        print(f"  Checking {len(cd_rows)} rows in 'claim_details'...")
+        cd_rows = self.db.fetch_all(sql_fetch_cd)
 
-        cd_updates: list[tuple[Any, ...]] = []
+        cd_updates = []
         for row in cd_rows:
             p_id = row.get("patient_id")
 
-            # -----------------------------------------------------------------
-            # PATIENT-SCOPED LOOKUP WITH LAZY ON-DEMAND FALLBACK:
-            # 1. Normal Case (p_id is valid):
-            #    We use this patient's private dictionary (self.patient_name_maps).
-            #    This is 25x faster, handles duplicate names cleanly, and prevents
-            #    accidentally changing doctors' names in clinical notes.
-            #
-            # 2. Safety Fallback (p_id is NULL / None):
-            #    Because the SQL query uses a LEFT JOIN, an unlinked or orphaned
-            #    record will have p_id = None. In this case, we fall back to our
-            #    dynamically scanned global map (self.global_name_map) so Python
-            #    never crashes and no patient name escapes unmasked (100% HIPAA safe).
-            # -----------------------------------------------------------------
             if p_id:
                 p_map = self.patient_name_maps.get(p_id)
             else:
@@ -336,9 +295,6 @@ class AnonymizerRunner:
                 WHERE id = %s
             """
             self.db.execute_many(sql_update_cd, cd_updates)
-            print(f"  ✓ Updated {len(cd_updates)} descriptions in 'claim_details' in 1 bulk query.")
-        else:
-            print("  ✓ No patient names found in 'claim_details' descriptions.")
 
         # --- B. reminders_timeline (message column) ---
         # Scoped to linked patient via patient_timeline for 7x speedup and zero word corruption
@@ -348,18 +304,17 @@ class AnonymizerRunner:
             LEFT JOIN {self.schema}.patient_timeline pt ON r.patient_timeline_id = pt.id
             WHERE r.message IS NOT NULL
         """
-        reminder_rows: list[dict[str, Any]] = self.db.fetch_all(sql_fetch_reminders)
-        print(f"  Checking {len(reminder_rows)} rows in 'reminders_timeline'...")
+        reminder_rows = self.db.fetch_all(sql_fetch_reminders)
 
-        reminder_updates: list[tuple[Any, ...]] = []
+        reminder_updates = []
         for row in reminder_rows:
             p_id = row.get("patient_id")
 
             # -----------------------------------------------------------------
             # PATIENT-SCOPED LOOKUP WITH LAZY ON-DEMAND FALLBACK:
-            # Prefer the fast, collision-free per-patient dictionary (p_map).
+            #as the  schema  allowed the patinet id to be u
             # If patient_timeline_id was unlinked (NULL patient_id), we fall back
-            # to self.global_name_map scanned dynamically from existing patients.
+            # the
             # -----------------------------------------------------------------
             if p_id:
                 p_map = self.patient_name_maps.get(p_id)
@@ -376,38 +331,24 @@ class AnonymizerRunner:
                 WHERE id = %s
             """
             self.db.execute_many(sql_update_reminders, reminder_updates)
-            print(f"  ✓ Updated {len(reminder_updates)} messages in 'reminders_timeline' in 1 bulk query.")
-        else:
-            print("  ✓ No patient names found in 'reminders_timeline' messages.")
 
-  
-    def step4_anonymize_json_and_urls(self) -> None:
-        print("\n[Step 4/4] Anonymizing JSON metadata and invoice URLs...")
+    # -------------------------------------------------------------------------
+    # STEP 4: Anonymize JSON Metadata & URLs
+    # -------------------------------------------------------------------------
+    def step4_anonymize_json_and_urls(self):
+        combined_map = dict(self.global_name_map)
 
-        # ---------------------------------------------------------------------
-        # WHY WE USE self.global_name_map HERE:
-        # In Step 4, we are sanitizing complex, nested JSON blobs ('metadata'
-        # in payments, and 'claims_snapshot' in payment_timeline).
-        # A snapshot JSON array can contain claims from MULTIPLE different
-        # patients. We access self.global_name_map (which flattens our existing
-        # patient dictionaries on demand) so that ANY patient name embedded
-        # anywhere inside the JSON hierarchy is safely caught and sanitized.
-        # ---------------------------------------------------------------------
-        combined_map: dict[str, str] = dict(self.global_name_map)
-
-       
         sql_fetch_payments = f"""
             SELECT id, payment_invoice_uri, metadata
             FROM {self.schema}.payments
             WHERE payment_invoice_uri IS NOT NULL OR metadata IS NOT NULL
         """
         payment_rows = self.db.fetch_all(sql_fetch_payments)
-        print(f"  Processing {len(payment_rows)} rows in 'payments'...")
 
-        payment_updates: list[tuple[Any, ...]] = []
+        payment_updates = []
         for row in payment_rows:
-            orig_url: str | None = row.get("payment_invoice_uri")
-            fake_url: str | None = self.url_registry.get_or_create(orig_url) if orig_url else None
+            orig_url = row.get("payment_invoice_uri")
+            fake_url = self.url_registry.get_or_create(orig_url) if orig_url else None
 
             if orig_url and fake_url:
                 combined_map[orig_url] = fake_url
@@ -424,18 +365,15 @@ class AnonymizerRunner:
                 WHERE id = %s
             """
             self.db.execute_many(sql_update_payments, payment_updates)
-            print(f"  ✓ Updated {len(payment_updates)} rows in 'payments' in 1 bulk query.")
 
-      
         sql_fetch_ptl = f"""
             SELECT id, payment_invoice_url, claims_snapshot
             FROM {self.schema}.payment_timeline
             WHERE payment_invoice_url IS NOT NULL OR claims_snapshot IS NOT NULL
         """
         ptl_rows = self.db.fetch_all(sql_fetch_ptl)
-        print(f"  Processing {len(ptl_rows)} rows in 'payment_timeline'...")
 
-        ptl_updates: list[tuple[Any, ...]] = []
+        ptl_updates = []
         for row in ptl_rows:
             orig_url = row.get("payment_invoice_url")
             fake_url = self.url_registry.get_or_create(orig_url) if orig_url else None
@@ -455,26 +393,8 @@ class AnonymizerRunner:
                 WHERE id = %s
             """
             self.db.execute_many(sql_update_ptl, ptl_updates)
-            print(f"  ✓ Updated {len(ptl_updates)} rows in 'payment_timeline' in 1 bulk query.")
 
 
 if __name__ == "__main__":
-    total_start: float = perf_counter()
-
-    runner = AnonymizerRunner()
-    main_start: float = perf_counter()
-    try:
-        runner.run_all()
-    finally:
-        main_duration: float = perf_counter() - main_start
-        runner.db.close()
-
-    total_duration: float = perf_counter() - total_start
-    os_ram_mb: float | None = get_os_peak_memory_mb()
-
-   
-    print(f" Main Script Time : {main_duration:.2f} seconds")
-    print(f" Total Script Time: {total_duration:.2f} seconds")
-    if os_ram_mb is not None:
-        print(f" Memory Usage     : {os_ram_mb:.2f} MB")
-    print("==================================================")
+    from cli import main
+    main()
