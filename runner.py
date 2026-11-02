@@ -84,6 +84,11 @@ class AnonymizerRunner:
 
     def run_all(self, auto_commit=True):
         try:
+            total_patients = patient_seeder.count_total_patients_in_database(self.db)
+            if total_patients == 0:
+                print("Database has 0 existing patients. Skipping anonymization.")
+                return
+
             # Step 1: Root patients table
             self.step1_anonymize_patients()
 
@@ -145,6 +150,8 @@ class AnonymizerRunner:
             FROM {self.schema}.patients
         """
         rows = self.db.fetch_all(sql_fetch)
+        if not rows:
+            return
 
         all_patient_updates = []
 
@@ -190,7 +197,7 @@ class AnonymizerRunner:
                 None,
                 strategies.generate_fake_value("fake_city"),
                 strategies.generate_fake_value("fake_state"),
-                strategies.generate_fake_value("fake_ziip_code"),
+                strategies.generate_fake_value("fake_zip_code"),
                 patient_id,
             ))
 
@@ -218,6 +225,8 @@ class AnonymizerRunner:
     def step2_anonymize_claims_via_join(self):
         # Turn {patient_id: offset} into a list of tuples: [(1, -45), (2, -120), ...]
         offset_list = list(self.patient_offsets.items())
+        if not offset_list:
+            return
 
         # Update claims: BOTH name AND date shifted in 1 single SQL JOIN using inline (VALUES %s)!
         #

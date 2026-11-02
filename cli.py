@@ -151,7 +151,10 @@ def main():
 
     try:
         # Step A: Global Anonymization
-        if not args.skip_anonymize:
+        total_db_patients = patient_seeder.count_total_patients_in_database(runner.db)
+        if total_db_patients == 0:
+            print("Database has 0 existing patients. Skipping anonymization.")
+        elif not args.skip_anonymize:
             runner.run_all(auto_commit=False)
         else:
             print("Skipping global anonymization (--skip-anonymize).")

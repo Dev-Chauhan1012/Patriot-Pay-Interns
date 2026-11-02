@@ -48,7 +48,8 @@ def synchronize_patient_primary_key_sequence(database: Database):
     database.execute("""
         SELECT setval(
             'public.patients_id_seq',
-            COALESCE((SELECT MAX(id) FROM patients), 1)
+            COALESCE((SELECT MAX(id) FROM patients), 1),
+            (SELECT MAX(id) IS NOT NULL FROM patients)
         );
     """)
 
@@ -61,6 +62,12 @@ def fetch_available_communication_approach_ids(database: Database) -> list:
     if approach_rows:
         return [row["id"] for row in approach_rows]
     return [None]
+
+
+def count_total_patients_in_database(database: Database) -> int:
+    """Query the grand total number of patients currently existing across the entire database."""
+    count_result = database.fetch_all("SELECT COUNT(*) AS total_count FROM patients;")
+    return count_result[0]["total_count"] if count_result else 0
 
 
 def count_existing_patients_by_practice(database: Database, practice_id: int) -> int:
