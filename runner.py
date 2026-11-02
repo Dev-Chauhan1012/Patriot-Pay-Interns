@@ -12,6 +12,7 @@ Includes core performance benchmarks:
 - Total OS process working set RAM (ctypes / psapi on Windows)
 """
 
+from datetime import datetime, timezone
 import json
 import sys
 
@@ -82,8 +83,30 @@ class AnonymizerRunner:
         """Backwards-compatible alias for global_name_map."""
         return self.global_name_map
 
-    def run_all(self, auto_commit=True):
+    def is_anonymized(self) -> tuple[bool, str | None]:
+        """Check if the database has already been anonymized via table comment."""
+        sql = f"SELECT obj_description('{self.schema}.patients'::regclass, 'pg_class') AS marker;"
+        rows = self.db.fetch_all(sql)
+        if rows and rows[0].get("marker"):
+            marker = str(rows[0]["marker"])
+            if marker.startswith("ANONYMIZED:"):
+                return True, marker.replace("ANONYMIZED:", "").strip()
+        return False, None
+
+    def mark_as_anonymized(self):
+        """Set the permanent PostgreSQL table comment inside the active transaction."""
+        now_str = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+        sql = f"COMMENT ON TABLE {self.schema}.patients IS 'ANONYMIZED:{now_str}';"
+        self.db.execute(sql)
+
+    def run_all(self, auto_commit=True, force=False):
         try:
+            # Check if database has already been anonymized
+            is_anon, anon_timestamp = self.is_anonymized()
+            if is_anon and not force:
+                print(f"ℹ️ Database was ALREADY anonymized ({anon_timestamp}). Skipping anonymization.")
+                return
+
             total_patients = patient_seeder.count_total_patients_in_database(self.db)
             if total_patients == 0:
                 print("Database has 0 existing patients. Skipping anonymization.")
@@ -100,6 +123,9 @@ class AnonymizerRunner:
 
             # Step 4: JSON & URL tables (recursive traversal)
             self.step4_anonymize_json_and_urls()
+
+            # Mark table comment permanently inside active transaction
+            self.mark_as_anonymized()
 
             # -----------------------------------------------------------------
             # TRANSACTION FINALIZATION:

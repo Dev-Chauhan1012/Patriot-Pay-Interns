@@ -53,6 +53,11 @@ def parse_arguments():
         action="store_true",
         help="Skip the global anonymization step (useful if data is already anonymized).",
     )
+    parser.add_argument(
+        "--force-anonymize",
+        action="store_true",
+        help="Force re-anonymization even if database is already marked anonymized.",
+    )
     return parser.parse_args()
 
 
@@ -75,7 +80,14 @@ def prompt_for_confirmation() -> bool:
         return False
 
 
-def display_confirmation_banner(practice_name: str, practice_id: int, existing_count: int, target_count: int, missing_count: int):
+def display_confirmation_banner(
+    practice_name: str, 
+    practice_id: int, 
+    existing_count: int, 
+    target_count: int, 
+    missing_count: int,
+    anonymized_status: str = None
+):
     """Display the pre-execution confirmation summary table."""
     print("\n==================================================")
     print(" PRACTICE PATIENT SCALING CONFIRMATION")
@@ -84,6 +96,8 @@ def display_confirmation_banner(practice_name: str, practice_id: int, existing_c
     print(f" Existing Patients : {existing_count}")
     print(f" Target Patients   : {target_count}")
     print(f" Patients to Seed  : {missing_count}")
+    if anonymized_status:
+        print(f" Anonymization     : {anonymized_status}")
     print("==================================================")
 
 
@@ -124,6 +138,12 @@ def main():
     runner = AnonymizerRunner()
 
     # Pre-verification and count check before doing any database work
+    is_anon, anon_timestamp = runner.is_anonymized()
+    if is_anon:
+        anon_label = f"ALREADY ANONYMIZED ({anon_timestamp}) -> Will Skip"
+    else:
+        anon_label = "PENDING (Will Anonymize)"
+
     practice_record = patient_seeder.ensure_practice_exists(runner.db, practice_id)
     existing_count = patient_seeder.count_existing_patients_by_practice(runner.db, practice_id)
     missing_count = max(0, target_count - existing_count)
@@ -134,6 +154,7 @@ def main():
         existing_count=existing_count,
         target_count=target_count,
         missing_count=missing_count,
+        anonymized_status=anon_label,
     )
 
     if not args.yes:
@@ -151,11 +172,8 @@ def main():
 
     try:
         # Step A: Global Anonymization
-        total_db_patients = patient_seeder.count_total_patients_in_database(runner.db)
-        if total_db_patients == 0:
-            print("Database has 0 existing patients. Skipping anonymization.")
-        elif not args.skip_anonymize:
-            runner.run_all(auto_commit=False)
+        if not args.skip_anonymize:
+            runner.run_all(auto_commit=False, force=args.force_anonymize)
         else:
             print("Skipping global anonymization (--skip-anonymize).")
 
