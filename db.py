@@ -11,14 +11,11 @@ Provides:
 
 import os
 from pathlib import Path
-from typing import Any
 import psycopg2
-from psycopg2.extensions import connection as PgConnection, cursor as PgCursor
 from psycopg2.extras import RealDictCursor, execute_batch, execute_values
 
 
-def _load_env_file() -> None:
-
+def _load_env_file():
     env_path = Path(__file__).resolve().parent / ".env"
     if env_path.exists():
         with env_path.open(encoding="utf-8") as f:
@@ -38,7 +35,7 @@ _load_env_file()
 class Database:
     """Simple wrapper around psycopg2."""
 
-    def __init__(self, connection_url: str | None = None) -> None:
+    def __init__(self, connection_url=None):
         if connection_url:
             self.connection_url = connection_url
         elif os.environ.get("DATABASE_URL"):
@@ -54,65 +51,57 @@ class Database:
                 f"postgresql://{user}:{password}@{host}:{port}/{dbname}?sslmode={sslmode}"
             )
 
-        self.conn: PgConnection = psycopg2.connect(self.connection_url)
-        self.schema: str = "public"
+        self.conn = psycopg2.connect(self.connection_url)
+        self.schema = "public"
 
-    def execute(
-        self, sql: str, params: tuple[Any, ...] | dict[str, Any] | None = None
-    ) -> None:
+    def execute(self, sql, params=None):
         """Run a single SQL statement (e.g. an SQL JOIN update)."""
-        cursor: PgCursor = self.conn.cursor()
+        cursor = self.conn.cursor()
         try:
             cursor.execute(sql, params)
         finally:
             cursor.close()
 
-    def execute_many(
-        self, sql: str, param_list: list[tuple[Any, ...]], page_size: int = 500
-    ) -> None:
+    def execute_many(self, sql, param_list, page_size=500):
         """Run bulk SQL updates batched across the network in efficient multi-statement pages."""
         if not param_list:
             return
-        cursor: PgCursor = self.conn.cursor()
+        cursor = self.conn.cursor()
         try:
             execute_batch(cursor, sql, param_list, page_size=page_size)
         finally:
             cursor.close()
 
-    def execute_values(
-        self, sql: str, param_list: list[tuple[Any, ...]], page_size: int = 1000
-    ) -> None:
+    def execute_values(self, sql, param_list, page_size=1000):
         """Run a query using inline (VALUES %s) without creating temporary tables."""
         if not param_list:
             return
-        cursor: PgCursor = self.conn.cursor()
+        cursor = self.conn.cursor()
         try:
             execute_values(cursor, sql, param_list, page_size=page_size)
         finally:
             cursor.close()
 
-    def commit(self) -> None:
+    def commit(self):
         """Commit the active transaction to persist all changes permanently."""
         if self.conn and not self.conn.closed:
             self.conn.commit()
 
-    def rollback(self) -> None:
+    def rollback(self):
         """Rollback the active transaction, reverting all uncommitted changes cleanly."""
         if self.conn and not self.conn.closed:
             self.conn.rollback()
 
-    def fetch_all(
-        self, sql: str, params: tuple[Any, ...] | dict[str, Any] | None = None
-    ) -> list[dict[str, Any]]:
+    def fetch_all(self, sql, params=None):
         """Run a SELECT query and return rows as regular Python dictionaries."""
-        cursor: PgCursor = self.conn.cursor(cursor_factory=RealDictCursor)
+        cursor = self.conn.cursor(cursor_factory=RealDictCursor)
         try:
             cursor.execute(sql, params)
             return [dict(row) for row in cursor.fetchall()]
         finally:
             cursor.close()
 
-    def close(self) -> None:
+    def close(self):
         """Close database connection."""
         if self.conn and not self.conn.closed:
             self.conn.close()

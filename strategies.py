@@ -7,22 +7,18 @@ Includes:
 - Stable URL Registry for consistent test URL generation across columns & JSON
 - Word-boundary regex substitution for unstructured free-text (prevents word corruption)
 - Recursive JSON tree sanitization for nested metadata and snapshot structures
-
-Fully typed for static analysis and IDE autocompletion.
 """
 
 import hashlib
 import json
 import re
 from datetime import date, datetime, timedelta
-from typing import Any, Callable
 from uuid import uuid4
-
 from faker import Faker
 
-fake: Faker = Faker()
+fake = Faker()
 
-SENSITIVE_JSON_KEYS: set[str] = {
+SENSITIVE_JSON_KEYS = {
     "full_name",
     "patient_name",
     "patient_full_name",
@@ -45,32 +41,32 @@ class UrlRegistry:
     nested JSON metadata, both places receive the exact same test URL replacement.
     """
 
-    def __init__(self) -> None:
-        self._cache: dict[str, str] = {}
+    def __init__(self):
+        self._cache = {}
 
-    def get_or_create(self, original_url: str | None) -> str | None:
+    def get_or_create(self, original_url):
         """Return cached replacement or generate a new non-working test URL."""
         if not original_url or not isinstance(original_url, str):
             return None
 
-        clean_url: str = original_url.strip()
+        clean_url = original_url.strip()
         if not clean_url:
             return None
 
         if clean_url not in self._cache:
             # example.com is RFC 2606 reserved for testing, ensuring no real pings
-            unique_token: str = uuid4().hex[:12]
+            unique_token = uuid4().hex[:12]
             self._cache[clean_url] = f"https://example.com/test/invoice/{unique_token}"
 
         return self._cache[clean_url]
 
     @property
-    def mapping(self) -> dict[str, str]:
+    def mapping(self):
         """Return the dictionary of {real_url: fake_url} for regex and JSON replacements."""
         return self._cache
 
 
-def stable_date_offset(patient_id: int | str) -> int:
+def stable_date_offset(patient_id):
     """Generate a consistent, backward-only date shift (in days) for a patient.
 
     What is an Offset?
@@ -86,15 +82,13 @@ def stable_date_offset(patient_id: int | str) -> int:
        patient's Date of Birth (DOB). Shifting all dates by the same offset ensures
        the patient's age and the gaps between medical visits stay 100% realistic.
     """
-    digest: bytes = hashlib.sha256(f"patient-date:{patient_id}".encode()).digest()
+    digest = hashlib.sha256(f"patient-date:{patient_id}".encode()).digest()
     # Range: -30 to -730 days (guaranteed strictly negative/backward shift)
-    offset: int = -((int.from_bytes(digest[:4], "big") % 701) + 30)
+    offset = -((int.from_bytes(digest[:4], "big") % 701) + 30)
     return offset
 
 
-def shift_date(
-    val: datetime | date | str | None, days: int
-) -> datetime | date | str | None:
+def shift_date(val, days):
     """Shift a date, datetime, or ISO string by a given number of days."""
     if val is None:
         return None
@@ -106,13 +100,13 @@ def shift_date(
         return val + timedelta(days=days)
 
     if isinstance(val, str):
-        parsed_date: date = date.fromisoformat(val)
+        parsed_date = date.fromisoformat(val)
         return (parsed_date + timedelta(days=days)).isoformat()
 
     raise TypeError(f"Unsupported date type: {type(val).__name__}")
 
 
-_RULES: dict[str, Callable[[], str]] = {
+_RULES = {
     "fake_first_name": fake.first_name,
     "fake_last_name": fake.last_name,
     "fake_phone": lambda: fake.numerify(text="20255501##"),
@@ -126,23 +120,21 @@ _RULES: dict[str, Callable[[], str]] = {
 }
 
 
-def generate_fake_value(rule_name: str) -> str:
+def generate_fake_value(rule_name):
     """Generate a format-valid fake string replacement based on rule name."""
-    generator: Callable[[], str] | None = _RULES.get(rule_name)
+    generator = _RULES.get(rule_name)
     if not generator:
         raise ValueError(f"Unknown generation rule: '{rule_name}'")
     return generator()
 
 
-def generate_different_value(
-    rule_name: str, original: str | None, max_attempts: int = 100
-) -> str:
+def generate_different_value(rule_name, original, max_attempts=100):
     """Generate a fake value guaranteed not to match the real source value.
 
     Retries up to max_attempts to ensure no sensitive PHI accidentally persists.
     """
     for _ in range(max_attempts):
-        candidate: str = generate_fake_value(rule_name)
+        candidate = generate_fake_value(rule_name)
         if candidate != original:
             return candidate
     raise RuntimeError(
@@ -150,38 +142,34 @@ def generate_different_value(
     )
 
 
-_REGEX_CACHE: dict[tuple[int, int], tuple[re.Pattern[str], dict[str, str]]] = {}
+_REGEX_CACHE = {}
 
 
-def _get_compiled_replacer(
-    replacement_map: dict[str, str],
-) -> tuple[re.Pattern[str] | None, dict[str, str]]:
+def _get_compiled_replacer(replacement_map):
     """Return pre-compiled regex pattern and lowercase map, cached by map identity."""
     cache_key = (id(replacement_map), len(replacement_map))
     if cache_key in _REGEX_CACHE:
         return _REGEX_CACHE[cache_key]
 
-    valid_sources: list[str] = [
+    valid_sources = [
         k for k in replacement_map.keys() if k and k.strip()
     ]
     if not valid_sources:
         return None, {}
 
     # Sort descending by length so full names match before individual names
-    sorted_sources: list[str] = sorted(valid_sources, key=len, reverse=True)
-    pattern_str: str = (
+    sorted_sources = sorted(valid_sources, key=len, reverse=True)
+    pattern_str = (
         r"(?<!\w)(" + "|".join(re.escape(s) for s in sorted_sources) + r")(?!\w)"
     )
-    pattern: re.Pattern[str] = re.compile(pattern_str, re.IGNORECASE)
-    lower_map: dict[str, str] = {k.lower(): v for k, v in replacement_map.items()}
+    pattern = re.compile(pattern_str, re.IGNORECASE)
+    lower_map = {k.lower(): v for k, v in replacement_map.items()}
 
     _REGEX_CACHE[cache_key] = (pattern, lower_map)
     return pattern, lower_map
 
 
-def replace_names_in_text(
-    text: str | None, replacement_map: dict[str, str]
-) -> str | None:
+def replace_names_in_text(text, replacement_map):
     """Replace patient names inside free-text using word-boundary regex (\b).
 
     Guarantees:
@@ -196,16 +184,14 @@ def replace_names_in_text(
     if not pattern:
         return text
 
-    def _replacer(match: re.Match[str]) -> str:
-        matched_text: str = match.group(0)
+    def _replacer(match):
+        matched_text = match.group(0)
         return lower_map.get(matched_text.lower(), matched_text)
 
     return pattern.sub(_replacer, text)
 
 
-def sanitize_json(
-    value: Any, replacements: dict[str, str]
-) -> Any:
+def sanitize_json(value, replacements):
     """Recursively traverse arbitrary JSON values or strings.
 
     Replaces patient names/emails/urls under sensitive keys, and redacts unmapped
@@ -216,8 +202,8 @@ def sanitize_json(
 
     if isinstance(value, str):
         try:
-            parsed: Any = json.loads(value)
-            sanitized: Any = sanitize_json(parsed, replacements)
+            parsed = json.loads(value)
+            sanitized = sanitize_json(parsed, replacements)
             return json.dumps(sanitized)
         except (json.JSONDecodeError, TypeError):
             # Not a JSON string, treat as regular text
@@ -227,9 +213,9 @@ def sanitize_json(
         return [sanitize_json(item, replacements) for item in value]
 
     if isinstance(value, dict):
-        result: dict[str, Any] = {}
+        result = {}
         for key, item in value.items():
-            normalized_key: str = str(key).lower()
+            normalized_key = str(key).lower()
             if normalized_key in SENSITIVE_JSON_KEYS:
                 if item is None:
                     result[key] = None
@@ -239,7 +225,7 @@ def sanitize_json(
                         result[key] = replacements[item]
                     else:
                         # Try regex text replacement
-                        new_val: str | None = replace_names_in_text(item, replacements)
+                        new_val = replace_names_in_text(item, replacements)
                         if new_val != item:
                             result[key] = new_val
                         else:

@@ -1,58 +1,7 @@
-"""Central configuration for the join-based high-performance anonymizer.
+"""Central configuration for the join-based high-performance anonymizer."""
 
-Option A Design: Pure declarative metadata (no raw SQL queries).
-Fully typed using typing.TypedDict and typing.Literal for maximum IDE safety,
-strict autocompletion, and static analysis verification.
-"""
-
-from typing import Literal, TypedDict, NotRequired
-
-TableType = Literal["root", "sql_join", "free_text", "json_and_url"]
-
-
-class RootTableConfig(TypedDict):
-    type: Literal["root"]
-    primary_key: str
-    fields: dict[str, str]
-
-
-class SqlJoinTableConfig(TypedDict):
-    type: Literal["sql_join"]
-    primary_key: str
-    patient_fk: str
-    column_mappings: dict[str, str]
-    date_shift_columns: list[str]
-    disconnected_fields: NotRequired[dict[str, str]]
-
-
-class FreeTextTableConfig(TypedDict):
-    type: Literal["free_text"]
-    primary_key: str
-    text_columns: list[str]
-    patient_fk: NotRequired[str]
-    link_table: NotRequired[str]
-    link_fk: NotRequired[str]
-
-
-class JsonAndUrlTableConfig(TypedDict):
-    type: Literal["json_and_url"]
-    primary_key: str
-    patient_fk: NotRequired[str]
-    link_table: NotRequired[str]
-    link_fk: NotRequired[str]
-    url_columns: list[str]
-    json_columns: list[str]
-
-
-TableConfig = (
-    RootTableConfig
-    | SqlJoinTableConfig
-    | FreeTextTableConfig
-    | JsonAndUrlTableConfig
-)
-
-# The full type-checked configuration mapping
-CONFIG: dict[str, TableConfig] = {
+# Declarative table configuration mapping
+CONFIG = {
     # -------------------------------------------------------------------------
     # 1. Root Entity: patients
     # The source of truth for patient identity and deterministic date shifts.

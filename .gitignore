@@ -33,3 +33,4 @@ scratch/
 
 # Data snapshots (Never push to remote)
 uatlive-snapshot/
+Patriot-Pay-Interns/migrate_parquet_to_postgres.py
