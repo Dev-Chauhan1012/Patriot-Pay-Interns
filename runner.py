@@ -14,6 +14,7 @@ Includes core performance benchmarks:
 
 from datetime import datetime, timezone
 import json
+import os
 import sys
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -26,6 +27,8 @@ import patient_seeder
 import strategies
 from strategies import UrlRegistry
 
+
+STATUS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "anonymization_status.json")
 
 class AnonymizerRunner:
     """Coordinates and executes the entire anonymization workflow."""
@@ -84,27 +87,36 @@ class AnonymizerRunner:
         return self.global_name_map
 
     def is_anonymized(self) -> tuple[bool, str | None]:
-        """Check if the database has already been anonymized via table comment."""
-        sql = f"SELECT obj_description('{self.schema}.patients'::regclass, 'pg_class') AS marker;"
-        rows = self.db.fetch_all(sql)
-        if rows and rows[0].get("marker"):
-            marker = str(rows[0]["marker"])
-            if marker.startswith("ANONYMIZED:"):
-                return True, marker.replace("ANONYMIZED:", "").strip()
+        """Check if database is already anonymized using local JSON file."""
+        if os.path.exists(STATUS_FILE):
+            try:
+                with open(STATUS_FILE, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                if data.get("is_anonymized"):
+                    return True, data.get("anonymized_at")
+            except Exception:
+                pass
         return False, None
 
     def mark_as_anonymized(self):
-        """Set the permanent PostgreSQL table comment inside the active transaction."""
+        
         now_str = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
-        sql = f"COMMENT ON TABLE {self.schema}.patients IS 'ANONYMIZED:{now_str}';"
-        self.db.execute(sql)
+        db_name = self.db.conn.get_dsn_parameters().get("dbname", "database")
+        payload = {
+            "database": db_name,
+            "is_anonymized": True,
+            "anonymized_at": now_str,
+        }
+        with open(STATUS_FILE, "w", encoding="utf-8") as f:
+            json.dump(payload, f, indent=2)
+
 
     def run_all(self, auto_commit=True, force=False):
         try:
             # Check if database has already been anonymized
             is_anon, anon_timestamp = self.is_anonymized()
             if is_anon and not force:
-                print(f"ℹ️ Database was ALREADY anonymized ({anon_timestamp}). Skipping anonymization.")
+                print(f"ℹ Database was ALREADY anonymized ({anon_timestamp}). Skipping anonymization.")
                 return
 
             total_patients = patient_seeder.count_total_patients_in_database(self.db)
@@ -124,8 +136,6 @@ class AnonymizerRunner:
             # Step 4: JSON & URL tables (recursive traversal)
             self.step4_anonymize_json_and_urls()
 
-            # Mark table comment permanently inside active transaction
-            self.mark_as_anonymized()
 
             # -----------------------------------------------------------------
             # TRANSACTION FINALIZATION:
@@ -134,6 +144,7 @@ class AnonymizerRunner:
             # -----------------------------------------------------------------
             if auto_commit:
                 self.db.commit()
+                self.mark_as_anonymized()
         except Exception:
             # In case of any error, automatically roll back to protect original data
             self.db.rollback()
@@ -147,6 +158,11 @@ class AnonymizerRunner:
         is_dry_run: bool = False
     ):
         """Scale a specific practice to target_patient_count by inserting synthetic patients."""
+        if target_patient_count < 0:
+            raise ValueError(f"Target patient count cannot be negative, got {target_patient_count}.")
+        if target_patient_count > 10000:
+            raise ValueError(f"Target patient count cannot exceed 10,000 per practice, got {target_patient_count:,}.")
+
         patient_seeder.ensure_practice_exists(self.db, practice_id)
         patient_seeder.synchronize_patient_primary_key_sequence(self.db)
         available_approach_ids = patient_seeder.fetch_available_communication_approach_ids(self.db)
@@ -402,14 +418,23 @@ class AnonymizerRunner:
             self.db.execute_many(sql_update_payments, payment_updates)
 
         sql_fetch_ptl = f"""
-            SELECT id, payment_invoice_url, claims_snapshot
-            FROM {self.schema}.payment_timeline
-            WHERE payment_invoice_url IS NOT NULL OR claims_snapshot IS NOT NULL
+            SELECT pt.id, pt.payment_invoice_url, pt.claims_snapshot, pt.date_of_service as dos_array,
+                   p_tl.patient_id, p.full_name as patient_full_name
+            FROM {self.schema}.payment_timeline pt
+            LEFT JOIN {self.schema}.patient_timeline p_tl ON pt.patient_timeline_id = p_tl.id
+            LEFT JOIN {self.schema}.patients p ON p_tl.patient_id = p.id
+            WHERE pt.payment_invoice_url IS NOT NULL 
+               OR pt.claims_snapshot IS NOT NULL 
+               OR pt.date_of_service IS NOT NULL
         """
         ptl_rows = self.db.fetch_all(sql_fetch_ptl)
 
         ptl_updates = []
         for row in ptl_rows:
+            p_id = row.get("patient_id")
+            offset = self.patient_offsets.get(p_id)
+            target_name = row.get("patient_full_name")
+
             orig_url = row.get("payment_invoice_url")
             fake_url = self.url_registry.get_or_create(orig_url) if orig_url else None
 
@@ -417,14 +442,38 @@ class AnonymizerRunner:
                 combined_map[orig_url] = fake_url
 
             cleaned_snapshot = strategies.sanitize_json(row.get("claims_snapshot"), combined_map)
+
+            # Enforce exact linked patient identity and deterministic date shift inside snapshot
+            if isinstance(cleaned_snapshot, list):
+                for claim_obj in cleaned_snapshot:
+                    if isinstance(claim_obj, dict):
+                        if target_name:
+                            claim_obj["patient_full_name"] = target_name
+                        if claim_obj.get("date_of_service") and offset:
+                            claim_obj["date_of_service"] = strategies.shift_date(claim_obj["date_of_service"], offset)
+            elif isinstance(cleaned_snapshot, dict):
+                if target_name and "patient_full_name" in cleaned_snapshot:
+                    cleaned_snapshot["patient_full_name"] = target_name
+                if cleaned_snapshot.get("date_of_service") and offset:
+                    cleaned_snapshot["date_of_service"] = strategies.shift_date(cleaned_snapshot["date_of_service"], offset)
+
             json_snapshot = json.dumps(cleaned_snapshot) if isinstance(cleaned_snapshot, (dict, list)) else cleaned_snapshot
-            ptl_updates.append((fake_url, json_snapshot, row["id"]))
+
+            # Also shift the column date_of_service (date array) by the patient's offset
+            dos_array = row.get("dos_array")
+            if isinstance(dos_array, list) and offset:
+                new_dos_array = [strategies.shift_date(d, offset) for d in dos_array]
+            else:
+                new_dos_array = dos_array
+
+            ptl_updates.append((fake_url, json_snapshot, new_dos_array, row["id"]))
 
         if ptl_updates:
             sql_update_ptl = f"""
                 UPDATE {self.schema}.payment_timeline
                 SET payment_invoice_url = %s,
-                    claims_snapshot = %s
+                    claims_snapshot = %s,
+                    date_of_service = %s
                 WHERE id = %s
             """
             self.db.execute_many(sql_update_ptl, ptl_updates)
