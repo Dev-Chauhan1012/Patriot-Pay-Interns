@@ -177,6 +177,7 @@ def replace_names_in_text(text, replacement_map):
     2. Longest names are matched first to prevent partial prefix replacements.
     3. Case-insensitive lookup matching.
     """
+    # Safety check: If the note is empty, NULL, not text, or we have no names to replace, do nothing
     if text is None or not isinstance(text, str) or not replacement_map:
         return text
 
@@ -203,6 +204,7 @@ def sanitize_json(value, replacements):
     if isinstance(value, str):
         try:
             parsed = json.loads(value)
+            #converts JSON string -> Dictionary!
             sanitized = sanitize_json(parsed, replacements)
             return json.dumps(sanitized)
         except (json.JSONDecodeError, TypeError):
