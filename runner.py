@@ -290,6 +290,16 @@ class AnonymizerRunner:
         """
         self.db.execute_values(sql_join_claims, offset_list)
 
+        # 2b. Synchronize procedure line items in 'claim_details' with the shifted claim dates of service
+        sql_sync_claim_details = f"""
+            UPDATE {self.schema}.claim_details cd
+            SET date_of_service = c.date_of_service
+            FROM {self.schema}.claims c
+            WHERE cd.claim_id = c.id
+              AND c.date_of_service IS NOT NULL;
+        """
+        self.db.execute(sql_sync_claim_details)
+
         # 3. Update Doctor/Provider names (distinct bulk update)
         sql_distinct_providers = f"""
             SELECT DISTINCT provider_name
@@ -497,6 +507,26 @@ class AnonymizerRunner:
         # Fetch timeline rows and join patients to get:
         # 1. patient_id: To look up their date shift offset days.
         # 2. patient_full_name: The fake name assigned to this patient in Table 1 (patients).
+        # Fetch freshly updated claims into a dictionary mapping for snapshot and timeline synchronization
+        claims_rows = self.db.fetch_all(
+            f"SELECT id, patient_full_name, patient_external_id, date_of_service FROM {self.schema}.claims"
+        )
+        claims_dict = {
+            r["id"]: {
+                "patient_full_name": r["patient_full_name"],
+                "patient_external_id": r.get("patient_external_id"),
+                "date_of_service": r["date_of_service"],
+                "dos_str": (
+                    r["date_of_service"].isoformat()
+                    if hasattr(r["date_of_service"], "isoformat")
+                    else str(r["date_of_service"])
+                )
+                if r.get("date_of_service")
+                else None,
+            }
+            for r in claims_rows
+        }
+
         sql_fetch_ptl = f"""
             SELECT pt.id, pt.payment_invoice_url, pt.claims_snapshot, pt.date_of_service as dos_array,
                    p_tl.patient_id, p.full_name as patient_full_name
@@ -521,33 +551,42 @@ class AnonymizerRunner:
             if orig_url and fake_url:
                 combined_map[orig_url] = fake_url
 
-            # Clean sensitive names/emails inside the claims_snapshot JSON
-            cleaned_snapshot = strategies.sanitize_json(row.get("claims_snapshot"), combined_map)
+            # Synchronize the Snapshot and extract exact matching claim dates of service
+            raw_snap = row.get("claims_snapshot")
+            snap_list = json.loads(raw_snap) if isinstance(raw_snap, str) else raw_snap
 
-            # Synchronize the Snapshot:
-            # A snapshot is a frozen picture of a claim. We must ensure:
-            # 1. patient_full_name inside the JSON matches the new fake name in Table 1 (patients).
-            # 2. date_of_service inside the JSON is shifted by the patient's offset days so it matches Table 2 (claims).
-            if isinstance(cleaned_snapshot, list):
-                for claim_obj in cleaned_snapshot:
-                    if isinstance(claim_obj, dict):
+            if isinstance(snap_list, list):
+                items = snap_list
+            elif isinstance(snap_list, dict):
+                items = [snap_list]
+            else:
+                items = []
+
+            snapshot_dates = []
+            for claim_item in items:
+                if isinstance(claim_item, dict):
+                    cid = claim_item.get("id")
+                    if cid in claims_dict:
+                        claim_item["patient_full_name"] = claims_dict[cid]["patient_full_name"]
+                        if "patient_external_id" in claim_item and claims_dict[cid]["patient_external_id"]:
+                            claim_item["patient_external_id"] = claims_dict[cid]["patient_external_id"]
+                        if claims_dict[cid]["date_of_service"]:
+                            claim_item["date_of_service"] = claims_dict[cid]["dos_str"]
+                            snapshot_dates.append(claims_dict[cid]["date_of_service"])
+                    else:
                         if target_name:
-                            claim_obj["patient_full_name"] = target_name
-                        if claim_obj.get("date_of_service") and offset:
-                            claim_obj["date_of_service"] = strategies.shift_date(claim_obj["date_of_service"], offset)
-            elif isinstance(cleaned_snapshot, dict):
-                if target_name and "patient_full_name" in cleaned_snapshot:
-                    cleaned_snapshot["patient_full_name"] = target_name
-                if cleaned_snapshot.get("date_of_service") and offset:
-                    cleaned_snapshot["date_of_service"] = strategies.shift_date(cleaned_snapshot["date_of_service"], offset)
+                            claim_item["patient_full_name"] = target_name
+                        if claim_item.get("date_of_service") and offset:
+                            claim_item["date_of_service"] = strategies.shift_date(claim_item["date_of_service"], offset)
 
-            # Convert the cleaned snapshot back into a JSON text string for PostgreSQL
-            json_snapshot = json.dumps(cleaned_snapshot) if isinstance(cleaned_snapshot, (dict, list)) else cleaned_snapshot
+            json_snapshot = json.dumps(snap_list) if snap_list is not None else None
 
-            # In payment_timeline, the column 'date_of_service' is an array of dates (e.g., ['2023-01-10', '2023-02-15']).
-            # We shift every date in this array by the patient's offset days so all dates stay consistent.
+            # In payment_timeline, the column 'date_of_service' is an array of dates (e.g. ['2023-01-10', '2023-02-15']).
+            # We synchronize it directly from the matched claims in claims_snapshot for 100% consistency across all 3 tables.
             dos_array = row.get("dos_array")
-            if isinstance(dos_array, list) and offset:
+            if snapshot_dates:
+                new_dos_array = snapshot_dates
+            elif isinstance(dos_array, list) and offset:
                 new_dos_array = [strategies.shift_date(d, offset) for d in dos_array]
             else:
                 new_dos_array = dos_array
