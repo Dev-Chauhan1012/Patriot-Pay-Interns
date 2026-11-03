@@ -121,12 +121,7 @@ def generate_and_insert_synthetic_patients(
             practice_id,
             preferred_language,
             payment_portal_token
-        ) VALUES (
-            %s, %s, %s, %s, %s,
-            %s, %s, %s, %s, %s,
-            %s, %s, %s, %s,
-            %s, %s, %s, %s
-        );
+        ) VALUES %s;
     """
 
     total_patients_created = 0
@@ -179,10 +174,10 @@ def generate_and_insert_synthetic_patients(
                 portal_access_token,
             ))
 
-        database.execute_many(
+        database.execute_values(
             sql_bulk_insert_patient, 
             synthetic_patient_records, 
-            page_size=500
+            page_size=1000
         )
         total_patients_created += current_batch_size
 

@@ -235,7 +235,7 @@ def main():
 
     # Pre-flight Gate: Prevent anonymizing an empty database
     if total_db_patients == 0 and mode in (1, 3):
-        print("\n❌ Error: Database has 0 existing patients. Cannot anonymize an empty database.")
+        print("\n Error: Database has 0 existing patients. Cannot anonymize an empty database.")
         print("   To generate synthetic patient records, please choose Option 2 (Anonymize data + Scale patients).")
         runner.db.close()
         sys.exit(0)
@@ -285,7 +285,7 @@ def main():
         else:
             if target_count < 0 or target_count > MAX_PRACTICE_PATIENT_LIMIT:
                 print(
-                    f"\n❌ Error: Target patient count must be between 0 and {MAX_PRACTICE_PATIENT_LIMIT:,} per practice (got {target_count})."
+                    f"\n Error: Target patient count must be between 0 and {MAX_PRACTICE_PATIENT_LIMIT:,} per practice (got {target_count})."
                 )
                 runner.db.close()
                 sys.exit(1)

@@ -290,6 +290,17 @@ class AnonymizerRunner:
         """
         self.db.execute_values(sql_join_claims, offset_list)
 
+        # 2. Synchronize child claim_details line items with parent claims date_of_service
+        # In the original database, each claim detail line item shares the exact date of service
+        # of its parent claim. We update them directly from claims to ensure 100% synchronization.
+        sql_sync_claim_details_dos = f"""
+            UPDATE {self.schema}.claim_details cd
+            SET date_of_service = c.date_of_service
+            FROM {self.schema}.claims c
+            WHERE cd.claim_id = c.id;
+        """
+        self.db.execute(sql_sync_claim_details_dos)
+
         # 3. Update Doctor/Provider names (distinct bulk update)
         sql_distinct_providers = f"""
             SELECT DISTINCT provider_name
@@ -412,7 +423,7 @@ class AnonymizerRunner:
             self.db.execute_many(sql_update_reminders, reminder_updates)
 
     # -------------------------------------------------------------------------
-    # STEP 4: Anonymize JSON Metadata & URLs
+    # STEP 4: Anonymize JSON Metadata & URL
     # Tables and Fields Anonymized in this Step:
     #   1. Table: payments         -> Fields: payment_invoice_uri, metadata
     #   2. Table: payment_timeline -> Fields: payment_invoice_url, claims_snapshot, date_of_service
@@ -448,12 +459,111 @@ class AnonymizerRunner:
         combined_map = dict(self.global_name_map)
 
         # =====================================================================
-        # A. TABLE: payments | FIELDS: payment_invoice_uri, metadata
+        # A. TABLE: payment_timeline | FIELDS: payment_invoice_url, claims_snapshot, date_of_service
         # =====================================================================
-        # Fetch only payment rows that actually have URLs or JSON metadata.
-        # Skipping empty rows saves memory and makes execution much faster.
+
+        # Step A1: Fetch all already-anonymized claims from the claims table (from Step 2)
+        # We need:
+        #   - id: to find the matching claim
+        #   - date_of_service: the shifted visit date
+        #   - patient_full_name: the new fake patient name
+        sql_fetch_parent_claims = f"""
+            SELECT id, date_of_service, patient_full_name
+            FROM {self.schema}.claims
+        """
+        # Execute query to get all claims
+        parent_claims = self.db.fetch_all(sql_fetch_parent_claims)
+
+        # Build an instant lookup dictionary: {claim_id: claim_row}
+        parent_claims_by_id = {claim["id"]: claim for claim in parent_claims}
+
+        # Step A2: Fetch all rows from payment_timeline that need anonymization
+        sql_fetch_payment_timeline = f"""
+            SELECT id, payment_id, payment_invoice_url, claims_snapshot, date_of_service
+            FROM {self.schema}.payment_timeline
+            WHERE payment_invoice_url IS NOT NULL 
+               OR claims_snapshot IS NOT NULL 
+               OR date_of_service IS NOT NULL;
+        """
+        timeline_rows = self.db.fetch_all(sql_fetch_payment_timeline)
+
+        # Dictionary to store {payment_id: [shifted_dates]} so payments.metadata can copy them directly!
+        service_dates_by_payment_id = {}
+
+        # List to collect all updated timeline rows for bulk update
+        timeline_updates = []
+
+        # Loop through each payment timeline record one by one
+        for row in timeline_rows:
+            timeline_id = row["id"]
+
+            # --- FIELD 1: ANONYMIZE INVOICE URL ---
+            original_invoice_url = row.get("payment_invoice_url")
+            fake_test_invoice_url = self.url_registry.get_or_create(original_invoice_url) if original_invoice_url else None
+            if original_invoice_url and fake_test_invoice_url:
+                combined_map[original_invoice_url] = fake_test_invoice_url
+
+            # --- FIELD 2: ANONYMIZE CLAIMS SNAPSHOT (2-STEP PROCESS) ---
+            raw_snapshot = row.get("claims_snapshot")
+            # Step 1: Scrub emails, phone numbers, and URLs
+            cleaned_snapshot = strategies.sanitize_json(raw_snapshot, combined_map)
+
+            # Step 2: Synchronize shifted dates and fake names directly from parent claims
+            new_date_of_service_list = []
+
+            if isinstance(cleaned_snapshot, list):
+                for claim_item in cleaned_snapshot:
+                    if isinstance(claim_item, dict):
+                        claim_id = claim_item.get("id")
+                        parent_claim = parent_claims_by_id.get(claim_id)
+                        if parent_claim:
+                            claim_item["patient_full_name"] = parent_claim["patient_full_name"]
+                            claim_item["date_of_service"] = str(parent_claim["date_of_service"])
+                            new_date_of_service_list.append(parent_claim["date_of_service"])
+
+            elif isinstance(cleaned_snapshot, dict):
+                claim_id = cleaned_snapshot.get("id")
+                parent_claim = parent_claims_by_id.get(claim_id)
+                if parent_claim:
+                    cleaned_snapshot["patient_full_name"] = parent_claim["patient_full_name"]
+                    cleaned_snapshot["date_of_service"] = str(parent_claim["date_of_service"])
+                    new_date_of_service_list.append(parent_claim["date_of_service"])
+
+            # --- FIELD 3: UPDATE DATE_OF_SERVICE ARRAY COLUMN ---
+            final_dos_array = new_date_of_service_list if new_date_of_service_list else row.get("date_of_service")
+
+            # Save these shifted dates for this payment_id so payments table can copy them directly!
+            if row.get("payment_id") and final_dos_array:
+                service_dates_by_payment_id[row["payment_id"]] = [
+                    d.isoformat() if hasattr(d, "isoformat") else str(d)
+                    for d in final_dos_array
+                ]
+
+            # Convert cleaned snapshot back into JSON text string for PostgreSQL
+            json_snapshot_payload = (
+                json.dumps(cleaned_snapshot) if isinstance(cleaned_snapshot, (dict, list)) else cleaned_snapshot
+            )
+
+            # Pack the tuple: (fake_url, json_snapshot, dos_array, timeline_id)
+            timeline_updates.append((fake_test_invoice_url, json_snapshot_payload, final_dos_array, timeline_id))
+
+        # Bulk update payment_timeline in PostgreSQL in one single batch
+        if timeline_updates:
+            sql_update_timeline = f"""
+                UPDATE {self.schema}.payment_timeline
+                SET payment_invoice_url = %s,
+                    claims_snapshot = %s,
+                    date_of_service = %s
+                WHERE id = %s
+            """
+            self.db.execute_many(sql_update_timeline, timeline_updates)
+
+        # =====================================================================
+        # B. TABLE: payments | FIELDS: payment_invoice_uri, metadata
+        # =====================================================================
+        # Fetch payment rows that actually have URLs or JSON metadata.
         sql_fetch_payments = f"""
-            SELECT id, payment_invoice_uri, metadata
+            SELECT id, patient_id, payment_invoice_uri, metadata
             FROM {self.schema}.payments
             WHERE payment_invoice_uri IS NOT NULL OR metadata IS NOT NULL
         """
@@ -461,25 +571,35 @@ class AnonymizerRunner:
 
         payment_updates = []
         for row in payment_rows:
+            payment_id = row["id"]
             orig_url = row.get("payment_invoice_uri")
 
             # Turn real Stripe/invoice URL into safe test URL (cached for consistency)
             fake_url = self.url_registry.get_or_create(orig_url) if orig_url else None
-
-            # Also add this URL into our scratchpad dictionary.
-            # If the exact same URL is written inside the JSON metadata, it gets replaced there too!
             if orig_url and fake_url:
                 combined_map[orig_url] = fake_url
 
             # Dive deep into the JSON tree and clean sensitive keys (patient names, emails, URLs)
             cleaned_json = strategies.sanitize_json(row.get("metadata"), combined_map)
 
-            # Convert the Python dictionary back into a JSON text string so PostgreSQL can save it.
-            # If it was empty (None), keep it as SQL NULL.
+            # Synchronize service_dates inside metadata directly from claims / payment_timeline!
+            if isinstance(cleaned_json, dict) and "service_dates" in cleaned_json:
+                dates_from_timeline = service_dates_by_payment_id.get(payment_id)
+                if dates_from_timeline:
+                    cleaned_json["service_dates"] = dates_from_timeline
+                else:
+                    # Fallback to patient offset if payment had no timeline record
+                    offset = self.patient_offsets.get(row.get("patient_id"))
+                    if offset and isinstance(cleaned_json["service_dates"], list):
+                        cleaned_json["service_dates"] = [
+                            strategies.shift_date(d, offset) for d in cleaned_json["service_dates"]
+                        ]
+
+            # Convert the Python dictionary back into a JSON text string so PostgreSQL can save it
             json_val = json.dumps(cleaned_json) if isinstance(cleaned_json, (dict, list)) else cleaned_json
 
             # Pack the tuple matching the SQL query: (fake_url, json_val, row_id)
-            payment_updates.append((fake_url, json_val, row["id"]))
+            payment_updates.append((fake_url, json_val, payment_id))
 
         # Bulk update payments in PostgreSQL in one single batch
         if payment_updates:
@@ -490,81 +610,6 @@ class AnonymizerRunner:
                 WHERE id = %s
             """
             self.db.execute_many(sql_update_payments, payment_updates)
-
-        # =====================================================================
-        # B. TABLE: payment_timeline | FIELDS: payment_invoice_url, claims_snapshot, date_of_service
-        # =====================================================================
-        # Fetch timeline rows and join patients to get:
-        # 1. patient_id: To look up their date shift offset days.
-        # 2. patient_full_name: The fake name assigned to this patient in Table 1 (patients).
-        sql_fetch_ptl = f"""
-            SELECT pt.id, pt.payment_invoice_url, pt.claims_snapshot, pt.date_of_service as dos_array,
-                   p_tl.patient_id, p.full_name as patient_full_name
-            FROM {self.schema}.payment_timeline pt
-            LEFT JOIN {self.schema}.patient_timeline p_tl ON pt.patient_timeline_id = p_tl.id
-            LEFT JOIN {self.schema}.patients p ON p_tl.patient_id = p.id
-            WHERE pt.payment_invoice_url IS NOT NULL 
-               OR pt.claims_snapshot IS NOT NULL 
-               OR pt.date_of_service IS NOT NULL
-        """
-        ptl_rows = self.db.fetch_all(sql_fetch_ptl)
-
-        ptl_updates = []
-        for row in ptl_rows:
-            p_id = row.get("patient_id")
-            offset = self.patient_offsets.get(p_id)          # How many days this patient's dates are shifted
-            target_name = row.get("patient_full_name")       # The patient's new fake name from Table 1
-
-            # Convert invoice URL to safe test URL
-            orig_url = row.get("payment_invoice_url")
-            fake_url = self.url_registry.get_or_create(orig_url) if orig_url else None
-            if orig_url and fake_url:
-                combined_map[orig_url] = fake_url
-
-            # Clean sensitive names/emails inside the claims_snapshot JSON
-            cleaned_snapshot = strategies.sanitize_json(row.get("claims_snapshot"), combined_map)
-
-            # Synchronize the Snapshot:
-            # A snapshot is a frozen picture of a claim. We must ensure:
-            # 1. patient_full_name inside the JSON matches the new fake name in Table 1 (patients).
-            # 2. date_of_service inside the JSON is shifted by the patient's offset days so it matches Table 2 (claims).
-            if isinstance(cleaned_snapshot, list):
-                for claim_obj in cleaned_snapshot:
-                    if isinstance(claim_obj, dict):
-                        if target_name:
-                            claim_obj["patient_full_name"] = target_name
-                        if claim_obj.get("date_of_service") and offset:
-                            claim_obj["date_of_service"] = strategies.shift_date(claim_obj["date_of_service"], offset)
-            elif isinstance(cleaned_snapshot, dict):
-                if target_name and "patient_full_name" in cleaned_snapshot:
-                    cleaned_snapshot["patient_full_name"] = target_name
-                if cleaned_snapshot.get("date_of_service") and offset:
-                    cleaned_snapshot["date_of_service"] = strategies.shift_date(cleaned_snapshot["date_of_service"], offset)
-
-            # Convert the cleaned snapshot back into a JSON text string for PostgreSQL
-            json_snapshot = json.dumps(cleaned_snapshot) if isinstance(cleaned_snapshot, (dict, list)) else cleaned_snapshot
-
-            # In payment_timeline, the column 'date_of_service' is an array of dates (e.g., ['2023-01-10', '2023-02-15']).
-            # We shift every date in this array by the patient's offset days so all dates stay consistent.
-            dos_array = row.get("dos_array")
-            if isinstance(dos_array, list) and offset:
-                new_dos_array = [strategies.shift_date(d, offset) for d in dos_array]
-            else:
-                new_dos_array = dos_array
-
-            # Pack the tuple matching the SQL query: (fake_url, json_snapshot, new_dos_array, row_id)
-            ptl_updates.append((fake_url, json_snapshot, new_dos_array, row["id"]))
-
-        # Bulk update payment_timeline in PostgreSQL in one single batch
-        if ptl_updates:
-            sql_update_ptl = f"""
-                UPDATE {self.schema}.payment_timeline
-                SET payment_invoice_url = %s,
-                    claims_snapshot = %s,
-                    date_of_service = %s
-                WHERE id = %s
-            """
-            self.db.execute_many(sql_update_ptl, ptl_updates)
 
 
 if __name__ == "__main__":
