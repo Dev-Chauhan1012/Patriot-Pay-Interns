@@ -183,12 +183,67 @@ class AnonymizerRunner:
         final_total_patient_count = existing_patient_count + newly_created_patient_count
         return existing_patient_count, newly_created_patient_count, final_total_patient_count
 
+    def scale_multiple_practices_patient_volume(
+        self,
+        practice_targets: list[dict],
+        batch_size: int = 1000,
+        is_dry_run: bool = False,
+    ) -> list[dict]:
+        """Scale multiple practices to their target patient counts in a single workflow.
+        
+        Args:
+            practice_targets: List of dicts, each containing:
+                - 'id': Practice ID
+                - 'name': Practice name
+                - 'target_count': Target patient count
+                - 'existing_count': Initial patient count
+                - 'missing_count': Number of synthetic patients needed
+            batch_size: Batch size for inserting synthetic records.
+            is_dry_run: If True, skips actual inserts for simulation.
+            
+        Returns:
+            list[dict]: Execution summary per practice with initial, added, and final counts.
+        """
+        # Synchronize primary key sequence once upfront for all practices
+        patient_seeder.synchronize_patient_primary_key_sequence(self.db)
+        available_approach_ids = patient_seeder.fetch_available_communication_approach_ids(self.db)
+
+        scaling_results = []
+        for p in practice_targets:
+            pid = p["id"]
+            pname = p.get("name", f"Practice {pid}")
+            target_count = p["target_count"]
+            existing_count = p.get("existing_count", 0)
+            missing_count = p.get("missing_count", max(0, target_count - existing_count))
+
+            newly_created_count = 0
+            if missing_count > 0 and not is_dry_run:
+                newly_created_count = patient_seeder.generate_and_insert_synthetic_patients(
+                    database=self.db,
+                    practice_id=pid,
+                    missing_patient_count=missing_count,
+                    available_communication_approach_ids=available_approach_ids,
+                    batch_size=batch_size,
+                )
+
+            final_total_count = existing_count + newly_created_count
+            scaling_results.append({
+                "practice_id": pid,
+                "practice_name": pname,
+                "initial_count": existing_count,
+                "added_count": newly_created_count,
+                "final_count": final_total_count,
+                "target_count": target_count,
+            })
+
+        return scaling_results
+
     # -------------------------------------------------------------------------
     # STEP 1: Anonymize Root 'patients' in Bulk
     # -------------------------------------------------------------------------
     def step1_anonymize_patients(self):
         sql_fetch = f"""
-            SELECT id, full_name, first_name, middle_name, last_name, dob, email_address
+            SELECT id, full_name, first_name, middle_name, last_name, dob, email_address, external_id
             FROM {self.schema}.patients
         """
         rows = self.db.fetch_all(sql_fetch)
@@ -209,6 +264,12 @@ class AnonymizerRunner:
             fake_last = strategies.generate_different_value("fake_last_name", orig_last)
             fake_full = f"{fake_first} {fake_last}"
             fake_email = strategies.generate_fake_value("fake_email")
+            orig_ext_id = row.get("external_id")
+            fake_external_id = (
+                strategies.generate_different_value("fake_external_id", orig_ext_id)
+                if orig_ext_id
+                else strategies.generate_fake_value("fake_external_id")
+            )
 
             offset = strategies.stable_date_offset(patient_id)
             shifted_dob = strategies.shift_date(row.get("dob"), offset)
@@ -240,6 +301,7 @@ class AnonymizerRunner:
                 strategies.generate_fake_value("fake_city"),
                 strategies.generate_fake_value("fake_state"),
                 strategies.generate_fake_value("fake_zip_code"),
+                fake_external_id,
                 patient_id,
             ))
 
@@ -255,7 +317,8 @@ class AnonymizerRunner:
                 address2 = %s,
                 city = %s,
                 state = %s,
-                zip_code = %s
+                zip_code = %s,
+                external_id = %s
             WHERE id = %s
         """
         self.db.execute_many(sql_update, all_patient_updates)
@@ -279,8 +342,10 @@ class AnonymizerRunner:
         # never exceed today's date (preventing future claim anomalies and check-constraint violations).
         sql_join_claims = f"""
             UPDATE {self.schema}.claims c
-            SET patient_full_name = p.full_name,
-                date_of_service   = LEAST(
+            SET patient_full_name   = p.full_name,
+                patient_external_id = p.external_id,
+                external_id         = 'CLM-' || UPPER(SUBSTRING(MD5(c.id::text || '-claim-salt'), 1, 10)),
+                date_of_service     = LEAST(
                     (c.date_of_service + (t.offset_days || ' days')::interval)::date,
                     CURRENT_DATE
                 )
@@ -509,10 +574,11 @@ class AnonymizerRunner:
         # 2. patient_full_name: The fake name assigned to this patient in Table 1 (patients).
         # Fetch freshly updated claims into a dictionary mapping for snapshot and timeline synchronization
         claims_rows = self.db.fetch_all(
-            f"SELECT id, patient_full_name, patient_external_id, date_of_service FROM {self.schema}.claims"
+            f"SELECT id, external_id, patient_full_name, patient_external_id, date_of_service FROM {self.schema}.claims"
         )
         claims_dict = {
             r["id"]: {
+                "external_id": r["external_id"],
                 "patient_full_name": r["patient_full_name"],
                 "patient_external_id": r.get("patient_external_id"),
                 "date_of_service": r["date_of_service"],
@@ -567,6 +633,7 @@ class AnonymizerRunner:
                 if isinstance(claim_item, dict):
                     cid = claim_item.get("id")
                     if cid in claims_dict:
+                        claim_item["external_id"] = claims_dict[cid]["external_id"]
                         claim_item["patient_full_name"] = claims_dict[cid]["patient_full_name"]
                         if "patient_external_id" in claim_item and claims_dict[cid]["patient_external_id"]:
                             claim_item["patient_external_id"] = claims_dict[cid]["patient_external_id"]

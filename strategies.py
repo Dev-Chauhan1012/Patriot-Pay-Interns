@@ -31,6 +31,8 @@ SENSITIVE_JSON_KEYS = {
     "invoice_url",
     "payment_invoice_url",
     "payment_invoice_uri",
+    "external_id",
+    "patient_external_id",
 }
 
 
@@ -117,6 +119,8 @@ _RULES = {
     "fake_zip_code": fake.postcode,
     "fake_provider_name": fake.name,
     "fake_invoice_url": lambda: f"https://example.com/test/invoice/{uuid4().hex[:12]}",
+    "fake_external_id": lambda: f"EXT-{uuid4().hex[:10].upper()}",
+    "fake_claim_external_id": lambda: f"CLM-{uuid4().hex[:10].upper()}",
 }
 
 

@@ -17,6 +17,10 @@ import uuid
 from db import Database
 import strategies
 
+CELL_LINE_TYPE_CHOICES = ["FAKE", "LANDLINE", "CELLPHONE", "TOLL_FREE"]
+DEFAULT_PAPER_VERIFICATION_STATUS = "verification_pending"
+DEFAULT_ARN_COUNT = 0
+
 
 def ensure_practice_exists(database: Database, practice_id: int) -> dict:
     """Validate that the target practice exists in the practices table.
@@ -84,11 +88,48 @@ def count_existing_patients_by_practice(database: Database, practice_id: int) ->
     return count_result[0]["total_count"] if count_result else 0
 
 
+def fetch_existing_patient_counts_by_practices(
+    database: Database, 
+    practice_ids: list[int] = None
+) -> dict[int, int]:
+    """Query the existing patient counts for multiple practices in a single batch query.
+    
+    Args:
+        database: Active Database connection helper.
+        practice_ids: Optional list of practice IDs to filter. If None, counts for all practices.
+        
+    Returns:
+        dict[int, int]: Mapping of practice_id to current existing patient count.
+    """
+    if practice_ids:
+        query = """
+            SELECT practice_id, COUNT(*) AS total_count 
+            FROM patients 
+            WHERE practice_id = ANY(%s) 
+            GROUP BY practice_id;
+        """
+        rows = database.fetch_all(query, (practice_ids,))
+    else:
+        query = """
+            SELECT practice_id, COUNT(*) AS total_count 
+            FROM patients 
+            GROUP BY practice_id;
+        """
+        rows = database.fetch_all(query)
+    
+    counts = {r["practice_id"]: r["total_count"] for r in rows}
+    # Ensure any requested practice with 0 patients defaults to 0
+    if practice_ids:
+        for pid in practice_ids:
+            counts.setdefault(pid, 0)
+    return counts
+
+
 def generate_and_insert_synthetic_patients(
     database: Database,
     practice_id: int,
     missing_patient_count: int,
-    available_communication_approach_ids: list,
+    available_communication_approach_ids: list = None,
     batch_size: int = 1000,
 ) -> int:
     """Generate and batch-insert the exact number of synthetic patients required to reach the target count.
@@ -97,7 +138,7 @@ def generate_and_insert_synthetic_patients(
         database: Active Database connection helper.
         practice_id: The practice ID to assign new synthetic patients to.
         missing_patient_count: The exact number of patients to generate and insert.
-        available_communication_approach_ids: Verified valid approach IDs from database.
+        available_communication_approach_ids: Optional approach IDs (retained for backward compatibility).
         batch_size: Number of records to generate and insert per batch.
         
     Returns:
@@ -120,6 +161,9 @@ def generate_and_insert_synthetic_patients(
             city,
             state,
             zip_code,
+            cell_line_type,
+            arn_count,
+            paper_address_verification_status,
             created_at,
             updated_at,
             communication_approach_id,
@@ -129,8 +173,9 @@ def generate_and_insert_synthetic_patients(
         ) VALUES (
             %s, %s, %s, %s, %s,
             %s, %s, %s, %s, %s,
-            %s, %s, %s, %s,
-            %s, %s, %s, %s
+            %s, %s, %s, %s, %s,
+            %s, %s, %s, %s, %s,
+            %s
         );
     """
 
@@ -157,11 +202,9 @@ def generate_and_insert_synthetic_patients(
             city_name = strategies.generate_fake_value("fake_city")
             state_abbreviation = strategies.generate_fake_value("fake_state")
             postal_code = strategies.generate_fake_value("fake_zip_code")
-            selected_communication_approach_id = (
-                random.choice(available_communication_approach_ids) 
-                if available_communication_approach_ids else None
-            )
-            portal_access_token = uuid.uuid4().hex
+            cell_line_type = random.choice(CELL_LINE_TYPE_CHOICES)
+            arn_count = DEFAULT_ARN_COUNT
+            paper_verification_status = DEFAULT_PAPER_VERIFICATION_STATUS
 
             synthetic_patient_records.append((
                 external_identifier,
@@ -176,12 +219,15 @@ def generate_and_insert_synthetic_patients(
                 city_name,
                 state_abbreviation,
                 postal_code,
+                cell_line_type,
+                arn_count,
+                paper_verification_status,
                 current_timestamp_utc,
                 current_timestamp_utc,
-                selected_communication_approach_id,
+                None,  # communication_approach_id set to NULL
                 practice_id,
                 "en",
-                portal_access_token,
+                None,  # payment_portal_token set to NULL
             ))
 
         database.execute_many(

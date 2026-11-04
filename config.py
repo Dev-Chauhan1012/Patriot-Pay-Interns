@@ -21,6 +21,7 @@ CONFIG = {
             "city": "fake_city",
             "state": "fake_state",
             "zip_code": "fake_zip_code",
+            "external_id": "fake_external_id",
         },
     },
 
@@ -40,6 +41,7 @@ CONFIG = {
         ],
         "disconnected_fields": {
             "provider_name": "fake_provider_name",
+            "external_id": "fake_claim_external_id",
         },
     },
 
