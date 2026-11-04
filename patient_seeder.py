@@ -12,13 +12,14 @@ Design Principles:
 from datetime import datetime, timezone
 import random
 import sys
+from typing import Any, Dict, List, Optional
 import uuid
 
 from db import Database
 import strategies
 
 
-def ensure_practice_exists(database: Database, practice_id: int) -> dict:
+def ensure_practice_exists(database: Database, practice_id: int) -> Dict[str, Any]:
     """Validate that the target practice exists in the practices table.
     
     If the practice is not found, displays all available practices and exits cleanly.
@@ -40,7 +41,7 @@ def ensure_practice_exists(database: Database, practice_id: int) -> dict:
     sys.exit(1)
 
 
-def synchronize_patient_primary_key_sequence(database: Database):
+def synchronize_patient_primary_key_sequence(database: Database) -> None:
     """Synchronize the PostgreSQL auto-increment sequence with the highest current patient ID.
     
     Guarantees that new synthetic patient inserts will never collide with existing primary keys.
@@ -54,7 +55,7 @@ def synchronize_patient_primary_key_sequence(database: Database):
     """)
 
 
-def fetch_available_communication_approach_ids(database: Database) -> list:
+def fetch_available_communication_approach_ids(database: Database) -> List[Optional[int]]:
     """Retrieve all valid communication approach IDs from the database to prevent foreign key errors."""
     approach_rows = database.fetch_all(
         "SELECT id FROM communication_approaches ORDER BY id;"
@@ -83,7 +84,7 @@ def generate_and_insert_synthetic_patients(
     database: Database,
     practice_id: int,
     missing_patient_count: int,
-    available_communication_approach_ids: list,
+    available_communication_approach_ids: List[Optional[int]],
     batch_size: int = 1000,
 ) -> int:
     """Generate and batch-insert the exact number of synthetic patients required to reach the target count.

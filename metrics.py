@@ -5,9 +5,10 @@ using low-level Win32 CTypes API on Windows, and POSIX getrusage on Unix/macOS.
 """
 
 import sys
+from typing import Optional
 
 
-def get_os_peak_memory_mb():
+def get_os_peak_memory_mb() -> Optional[float]:
     """Return total process working set RAM in megabytes (MB).
     
     Returns:

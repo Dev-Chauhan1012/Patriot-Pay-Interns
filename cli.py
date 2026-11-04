@@ -15,6 +15,10 @@ Handles:
 import argparse
 import sys
 from time import perf_counter
+from typing import Any, Dict, List, Optional, Tuple, Union, TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from runner import AnonymizerRunner
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
@@ -27,7 +31,7 @@ import patient_seeder
 MAX_PRACTICE_PATIENT_LIMIT = 10000
 
 
-def parse_arguments():
+def parse_arguments() -> argparse.Namespace:
     """Parse command-line flags."""
     parser = argparse.ArgumentParser(
         description="Enterprise Database Anonymizer and Practice Patient Scaler."
@@ -75,7 +79,7 @@ def parse_arguments():
     return parser.parse_args()
 
 
-def display_startup_status(runner) -> tuple[bool, str | None, int]:
+def display_startup_status(runner: "AnonymizerRunner") -> Tuple[bool, Optional[str], int]:
     """Display connected database info and current anonymization status."""
     db_params = runner.db.conn.get_dsn_parameters()
     dbname = db_params.get("dbname", "database")
@@ -117,7 +121,10 @@ def prompt_for_mode() -> int:
 
 
 def prompt_for_integer(
-    prompt_text: str, error_label: str, min_value: int = 1, max_value: int = None
+    prompt_text: str,
+    error_label: str,
+    min_value: Optional[int] = 1,
+    max_value: Optional[int] = None
 ) -> int:
     """Prompt the user interactively for an integer input."""
     while True:
@@ -149,14 +156,14 @@ def prompt_for_confirmation() -> bool:
 
 def display_confirmation_banner(
     mode: int,
-    practice_name: str = None, 
-    practice_id: int = None, 
-    existing_count: int = None, 
-    target_count: int = None, 
-    missing_count: int = None,
-    total_db_patients: int = None,
-    anonymized_status: str = None
-):
+    practice_name: Optional[str] = None,
+    practice_id: Optional[int] = None,
+    existing_count: Optional[int] = None,
+    target_count: Optional[int] = None,
+    missing_count: Optional[int] = None,
+    total_db_patients: Optional[int] = None,
+    anonymized_status: Optional[str] = None,
+) -> None:
     """Display the pre-execution confirmation summary table."""
     print("\n==================================================")
     print(" CONFIRMATION SUMMARY")
@@ -184,13 +191,13 @@ def display_confirmation_banner(
 
 
 def display_benchmark_summary(
-    main_duration: float, 
-    total_duration: float, 
-    os_ram_mb: float, 
-    mode: int = None,
-    scaling_info: tuple = None, 
-    practice_id: int = None
-):
+    main_duration: float,
+    total_duration: float,
+    os_ram_mb: Optional[float],
+    mode: Optional[int] = None,
+    scaling_info: Optional[Tuple[int, int, int]] = None,
+    practice_id: Optional[int] = None,
+) -> None:
     """Print the final execution runtime and RAM metrics."""
     print("\n==================================================")
     print(" EXECUTION BENCHMARKS")
@@ -208,7 +215,7 @@ def display_benchmark_summary(
     print("==================================================")
 
 
-def main():
+def main() -> None:
     """Main CLI execution flow."""
     from runner import AnonymizerRunner
 

@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 import json
 import os
 import sys
+from typing import Any, Dict, List, Optional, Tuple, Union
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
@@ -33,7 +34,7 @@ STATUS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "anonymiz
 class AnonymizerRunner:
     """Coordinates and executes the entire anonymization workflow."""
 
-    def __init__(self, db=None):
+    def __init__(self, db: Optional[Database] = None) -> None:
         self.db = db or Database()
         self.schema = self.db.schema
 
@@ -53,14 +54,14 @@ class AnonymizerRunner:
         #   when sanitizing nested cross-patient JSON in Step 4.
         #   Zero duplicate storage in memory!
         # =====================================================================
-        self.patient_name_maps = {}
-        self._cached_global_map = None
+        self.patient_name_maps: Dict[int, Dict[str, str]] = {}
+        self._cached_global_map: Optional[Dict[str, str]] = None
 
-        self.patient_offsets = {}
-        self.url_registry = UrlRegistry()
+        self.patient_offsets: Dict[int, int] = {}
+        self.url_registry: UrlRegistry = UrlRegistry()
 
     @property
-    def global_name_map(self):
+    def global_name_map(self) -> Dict[str, str]:
         """Lazy on-demand global fallback dictionary.
 
         Why does this exist?
@@ -82,11 +83,11 @@ class AnonymizerRunner:
         return self._cached_global_map
 
     @property
-    def name_map(self):
+    def name_map(self) -> Dict[str, str]:
         """Backwards-compatible alias for global_name_map."""
         return self.global_name_map
 
-    def is_anonymized(self) -> tuple[bool, str | None]:
+    def is_anonymized(self) -> Tuple[bool, Optional[str]]:
         """Check if database is already anonymized using local JSON file."""
         if os.path.exists(STATUS_FILE):
             try:
@@ -98,7 +99,7 @@ class AnonymizerRunner:
                 pass
         return False, None
 
-    def mark_as_anonymized(self):
+    def mark_as_anonymized(self) -> None:
         
         now_str = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
         db_name = self.db.conn.get_dsn_parameters().get("dbname", "database")
@@ -111,7 +112,7 @@ class AnonymizerRunner:
             json.dump(payload, f, indent=2)
 
 
-    def run_all(self, auto_commit=True, force=False):
+    def run_all(self, auto_commit: bool = True, force: bool = False) -> None:
         try:
             # Check if database has already been anonymized
             is_anon, anon_timestamp = self.is_anonymized()
@@ -156,7 +157,7 @@ class AnonymizerRunner:
         target_patient_count: int, 
         batch_size: int = 1000, 
         is_dry_run: bool = False
-    ):
+    ) -> Tuple[int, int, int]:
         """Scale a specific practice to target_patient_count by inserting synthetic patients."""
         if target_patient_count < 0:
             raise ValueError(f"Target patient count cannot be negative, got {target_patient_count}.")
@@ -186,7 +187,7 @@ class AnonymizerRunner:
     # -------------------------------------------------------------------------
     # STEP 1: Anonymize Root 'patients' in Bulk
     # -------------------------------------------------------------------------
-    def step1_anonymize_patients(self):
+    def step1_anonymize_patients(self) -> None:
         sql_fetch = f"""
             SELECT id, full_name, first_name, middle_name, last_name, dob, email_address
             FROM {self.schema}.patients
@@ -264,7 +265,7 @@ class AnonymizerRunner:
     # -------------------------------------------------------------------------
     # STEP 2: Anonymize 'claims' via SQL JOIN 
     # -------------------------------------------------------------------------
-    def step2_anonymize_claims_via_join(self):
+    def step2_anonymize_claims_via_join(self) -> None:
         # Turn {patient_id: offset} into a list of tuples: [(1, -45), (2, -120), ...]
         offset_list = list(self.patient_offsets.items())
         if not offset_list:
@@ -330,7 +331,7 @@ class AnonymizerRunner:
     #   1. Table: claim_details        -> Field: description
     #   2. Table: reminders_timeline   -> Field: message
     # -------------------------------------------------------------------------
-    def step3_anonymize_free_text(self):
+    def step3_anonymize_free_text(self) -> None:
         """Step 3: Anonymize unstructured clinical notes and SMS text messages.
 
         Tables & Fields Cleaned:
@@ -428,7 +429,7 @@ class AnonymizerRunner:
     #   1. Table: payments         -> Fields: payment_invoice_uri, metadata
     #   2. Table: payment_timeline -> Fields: payment_invoice_url, claims_snapshot, date_of_service
     # -------------------------------------------------------------------------
-    def step4_anonymize_json_and_urls(self):
+    def step4_anonymize_json_and_urls(self) -> None:
         """Step 4: Clean nested JSON metadata, payment invoice URLs, and snapshot dates.
 
         Tables & Fields Cleaned:
