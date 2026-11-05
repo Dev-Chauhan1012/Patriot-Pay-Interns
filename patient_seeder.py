@@ -12,9 +12,10 @@ Design Principles:
 from datetime import datetime, timezone
 import random
 import sys
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 import uuid
 
+import claims_seeder
 from db import Database
 import strategies
 
@@ -53,6 +54,7 @@ def synchronize_patient_primary_key_sequence(database: Database) -> None:
             (SELECT MAX(id) IS NOT NULL FROM patients)
         );
     """)
+    claims_seeder.synchronize_claims_primary_key_sequences(database)
 
 
 def fetch_available_communication_approach_ids(database: Database) -> List[Optional[int]]:
@@ -86,8 +88,9 @@ def generate_and_insert_synthetic_patients(
     missing_patient_count: int,
     available_communication_approach_ids: List[Optional[int]],
     batch_size: int = 1000,
-) -> int:
-    """Generate and batch-insert the exact number of synthetic patients required to reach the target count.
+    claims_per_patient: Optional[int] = None,
+) -> Tuple[int, int, int]:
+    """Generate and batch-insert the exact number of synthetic patients along with their claims and claim_details.
     
     Args:
         database: Active Database connection helper.
@@ -95,12 +98,13 @@ def generate_and_insert_synthetic_patients(
         missing_patient_count: The exact number of patients to generate and insert.
         available_communication_approach_ids: Verified valid approach IDs from database.
         batch_size: Number of records to generate and insert per batch.
+        claims_per_patient: Number of claims to create per patient (1, 2, 3), or None for random 1-3.
         
     Returns:
-        int: Total number of synthetic patients successfully inserted into the database.
+        Tuple of (total_patients_created, total_claims_created, total_claim_details_created).
     """
     if missing_patient_count <= 0:
-        return 0
+        return 0, 0, 0
 
     sql_bulk_insert_patient = """
         INSERT INTO patients (
@@ -122,10 +126,13 @@ def generate_and_insert_synthetic_patients(
             practice_id,
             preferred_language,
             payment_portal_token
-        ) VALUES %s;
+        ) VALUES %s
+        RETURNING id, external_id, first_name, last_name, dob, practice_id;
     """
 
     total_patients_created = 0
+    total_claims_created = 0
+    total_details_created = 0
     current_timestamp_utc = datetime.now(timezone.utc)
 
     while total_patients_created < missing_patient_count:
@@ -175,11 +182,22 @@ def generate_and_insert_synthetic_patients(
                 portal_access_token,
             ))
 
-        database.execute_values(
+        inserted_patients = database.execute_values(
             sql_bulk_insert_patient, 
             synthetic_patient_records, 
-            page_size=1000
+            page_size=1000,
+            fetch=True,
         )
         total_patients_created += current_batch_size
 
-    return total_patients_created
+        # Generate claims and claim_details for these newly inserted patients
+        batch_claims, batch_details = claims_seeder.create_claims_and_details_for_patients(
+            database=database,
+            patients=inserted_patients,
+            claims_per_patient=claims_per_patient,
+            batch_size=batch_size,
+        )
+        total_claims_created += batch_claims
+        total_details_created += batch_details
+
+    return total_patients_created, total_claims_created, total_details_created

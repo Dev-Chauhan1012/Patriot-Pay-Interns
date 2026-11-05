@@ -5,7 +5,7 @@ and synchronized claim details line items for newly created synthetic patients.
 
 Design Principles:
 - Single Responsibility: Handles billing claims and procedure line items.
-- Financial Consistency: due = fee - paid - insurance - network_discount (never negative).
+- Financial Consistency: due = fee - paid - insurance - network_discount (positive for balance due, negative for credit balance / overpayment).
 - Relational Integrity: Strict foreign key compliance (patient_id, practice_id, claim_id).
 - Bulk Performance: Batched multi-row inserts via psycopg2 execute_values.
 """
@@ -59,7 +59,9 @@ def generate_claim_financials() -> Tuple[Decimal, Decimal, Decimal, Decimal, Dec
 
     Returns:
         Tuple of (fee, paid, insurance, network_discount, due)
-        Invariant: due = fee - paid - insurance - network_discount (always >= 0.00).
+        Invariant: due = fee - paid - insurance - network_discount.
+        Note: due can be positive (balance owed by patient) or negative
+              (credit balance / overpayment to be refunded).
     """
     # Total charges: random dollar amount between $120.00 and $380.00
     fee = Decimal(random.randint(120, 380)).quantize(Decimal("0.01"))
@@ -72,12 +74,21 @@ def generate_claim_financials() -> Tuple[Decimal, Decimal, Decimal, Decimal, Dec
     insurance_rate = Decimal(str(round(random.uniform(0.40, 0.60), 2)))
     insurance = (fee * insurance_rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
-    # Patient payment: $0.00 to $30.00 (capped at remaining balance so due never goes negative)
-    remaining_balance = max(Decimal("0.00"), fee - discount - insurance)
-    paid_attempt = Decimal(random.randint(0, 30)).quantize(Decimal("0.01"))
-    paid = min(remaining_balance, paid_attempt)
+    remaining_balance = fee - discount - insurance
 
-    # Patient responsibility (due)
+    # Realistic distribution: ~8% of claims simulate a credit balance (overpayment / negative due)
+    is_credit_balance = random.random() < 0.08
+
+    if is_credit_balance:
+        # Overpayment: patient or payer paid more than remaining balance ($10.00 to $60.00 over)
+        overpayment = Decimal(random.randint(10, 60)).quantize(Decimal("0.01"))
+        paid = max(Decimal("0.00"), remaining_balance) + overpayment
+    else:
+        # Standard positive balance: copay between $0.00 and $30.00 (capped at remaining balance)
+        paid_attempt = Decimal(random.randint(0, 30)).quantize(Decimal("0.01"))
+        paid = min(max(Decimal("0.00"), remaining_balance), paid_attempt)
+
+    # Patient responsibility (due = fee - paid - insurance - discount)
     due = (fee - paid - insurance - discount).quantize(Decimal("0.01"))
 
     return fee, paid, insurance, discount, due
@@ -205,7 +216,6 @@ def create_claims_and_details_for_patients(
                 insurance,
                 Decimal("0.00"),  # total_resolved_amount
                 fake_provider_name,
-                None,             # location
                 None,             # is_resolved_as_not_present
                 None,             # resolved_at
                 current_timestamp_utc,

@@ -56,6 +56,13 @@ def parse_arguments() -> argparse.Namespace:
         help="Target total patient count for the practice (e.g. 5000).",
     )
     parser.add_argument(
+        "--claims-per-patient",
+        type=int,
+        choices=[1, 2, 3],
+        default=None,
+        help="Number of claims per synthetic patient (1 to 3).",
+    )
+    parser.add_argument(
         "--batch-size",
         type=int,
         default=1000,
@@ -163,6 +170,7 @@ def display_confirmation_banner(
     missing_count: Optional[int] = None,
     total_db_patients: Optional[int] = None,
     anonymized_status: Optional[str] = None,
+    claims_per_patient: Optional[int] = None,
 ) -> None:
     """Display the pre-execution confirmation summary table."""
     print("\n==================================================")
@@ -182,6 +190,9 @@ def display_confirmation_banner(
         print(f" Existing Patients : {existing_count}")
         print(f" Target Patients   : {target_count}")
         print(f" Patients to Seed  : {missing_count}")
+        if claims_per_patient is not None:
+            print(f" Claims per Patient: {claims_per_patient}")
+            print(f" Details per Claim : 1")
     elif mode == 3:
         print(" Mode              : 3. Force re-anonymize data")
         if total_db_patients is not None:
@@ -195,7 +206,7 @@ def display_benchmark_summary(
     total_duration: float,
     os_ram_mb: Optional[float],
     mode: Optional[int] = None,
-    scaling_info: Optional[Tuple[int, int, int]] = None,
+    scaling_info: Optional[Tuple[int, int, int, int, int]] = None,
     practice_id: Optional[int] = None,
 ) -> None:
     """Print the final execution runtime and RAM metrics."""
@@ -207,10 +218,12 @@ def display_benchmark_summary(
     if os_ram_mb is not None:
         print(f" Memory Usage     : {os_ram_mb:.2f} MB")
     if scaling_info:
-        initial_count, added_count, final_count = scaling_info
+        initial_count, added_count, final_count, added_claims, added_details = scaling_info
         print(f" Practice Scaled  : ID {practice_id}")
         print(f" Initial Patients : {initial_count}")
-        print(f" Synthetic Added  : {added_count}")
+        print(f" Patients Added   : {added_count}")
+        print(f" Claims Added     : {added_claims}")
+        print(f" Details Added    : {added_details}")
         print(f" Final Total Count: {final_count}")
     print("==================================================")
 
@@ -302,6 +315,18 @@ def main() -> None:
             print(f"ℹ Target count ({target_count}) is already met or exceeded by existing count ({existing_count}).")
             print("   Zero (0) synthetic patients will be inserted.")
 
+        claims_per_patient = args.claims_per_patient
+        if claims_per_patient is None and missing_count > 0:
+            if args.yes:
+                claims_per_patient = 1
+            else:
+                claims_per_patient = prompt_for_integer(
+                    "Enter Claims per Patient (1 to 3): ",
+                    "Claims per Patient",
+                    min_value=1,
+                    max_value=3,
+                )
+
         display_confirmation_banner(
             mode=mode,
             practice_name=practice_record["name"],
@@ -310,6 +335,7 @@ def main() -> None:
             target_count=target_count,
             missing_count=missing_count,
             anonymized_status=anon_label,
+            claims_per_patient=claims_per_patient,
         )
 
     elif mode == 3:
@@ -351,6 +377,7 @@ def main() -> None:
                 target_patient_count=target_count,
                 batch_size=args.batch_size,
                 is_dry_run=args.dry_run,
+                claims_per_patient=claims_per_patient,
             )
 
         # Finalize Transaction

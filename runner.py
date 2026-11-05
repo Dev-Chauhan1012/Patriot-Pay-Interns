@@ -156,9 +156,10 @@ class AnonymizerRunner:
         practice_id: int, 
         target_patient_count: int, 
         batch_size: int = 1000, 
-        is_dry_run: bool = False
-    ) -> Tuple[int, int, int]:
-        """Scale a specific practice to target_patient_count by inserting synthetic patients."""
+        is_dry_run: bool = False,
+        claims_per_patient: Optional[int] = None,
+    ) -> Tuple[int, int, int, int, int]:
+        """Scale a specific practice to target_patient_count by inserting synthetic patients, claims, and claim details."""
         if target_patient_count < 0:
             raise ValueError(f"Target patient count cannot be negative, got {target_patient_count}.")
         if target_patient_count > 10000:
@@ -172,21 +173,32 @@ class AnonymizerRunner:
         missing_patient_count = target_patient_count - existing_patient_count
 
         newly_created_patient_count = 0
-        if missing_patient_count > 0 and not is_dry_run:
-            newly_created_patient_count = patient_seeder.generate_and_insert_synthetic_patients(
+        newly_created_claims_count = 0
+        newly_created_details_count = 0
+
+        if missing_patient_count > 0:
+            (
+                newly_created_patient_count,
+                newly_created_claims_count,
+                newly_created_details_count,
+            ) = patient_seeder.generate_and_insert_synthetic_patients(
                 database=self.db,
                 practice_id=practice_id,
                 missing_patient_count=missing_patient_count,
                 available_communication_approach_ids=available_approach_ids,
                 batch_size=batch_size,
+                claims_per_patient=claims_per_patient,
             )
 
         final_total_patient_count = existing_patient_count + newly_created_patient_count
-        return existing_patient_count, newly_created_patient_count, final_total_patient_count
+        return (
+            existing_patient_count,
+            newly_created_patient_count,
+            final_total_patient_count,
+            newly_created_claims_count,
+            newly_created_details_count,
+        )
 
-    # -------------------------------------------------------------------------
-    # STEP 1: Anonymize Root 'patients' in Bulk
-    # -------------------------------------------------------------------------
     def step1_anonymize_patients(self) -> None:
         sql_fetch = f"""
             SELECT id, full_name, first_name, middle_name, last_name, dob, email_address
