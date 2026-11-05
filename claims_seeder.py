@@ -134,6 +134,9 @@ def create_claims_and_details_for_patients(
     if not patients:
         return 0, 0
 
+    # Ensure identity sequences are synchronized before inserting
+    synchronize_claims_primary_key_sequences(database)
+
     sql_bulk_insert_claim = """
         INSERT INTO claims (
             external_id,
