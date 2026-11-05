@@ -171,8 +171,10 @@ class AnonymizerRunner:
         missing_patient_count = target_patient_count - existing_patient_count
 
         newly_created_patient_count = 0
+        claims_created = 0
+        details_created = 0
         if missing_patient_count > 0 and not is_dry_run:
-            newly_created_patient_count = patient_seeder.generate_and_insert_synthetic_patients(
+            newly_created_patient_count, claims_created, details_created = patient_seeder.generate_and_insert_synthetic_patients(
                 database=self.db,
                 practice_id=practice_id,
                 missing_patient_count=missing_patient_count,
@@ -202,7 +204,8 @@ class AnonymizerRunner:
             is_dry_run: If True, skips actual inserts for simulation.
             
         Returns:
-            list[dict]: Execution summary per practice with initial, added, and final counts.
+            list[dict]: Execution summary per practice with initial, added, and final counts,
+                        as well as claims and procedure details counts.
         """
         # Synchronize primary key sequence once upfront for all practices
         patient_seeder.synchronize_patient_primary_key_sequence(self.db)
@@ -217,8 +220,10 @@ class AnonymizerRunner:
             missing_count = p.get("missing_count", max(0, target_count - existing_count))
 
             newly_created_count = 0
+            claims_count = 0
+            details_count = 0
             if missing_count > 0 and not is_dry_run:
-                newly_created_count = patient_seeder.generate_and_insert_synthetic_patients(
+                newly_created_count, claims_count, details_count = patient_seeder.generate_and_insert_synthetic_patients(
                     database=self.db,
                     practice_id=pid,
                     missing_patient_count=missing_count,
@@ -234,6 +239,8 @@ class AnonymizerRunner:
                 "added_count": newly_created_count,
                 "final_count": final_total_count,
                 "target_count": target_count,
+                "claims_count": claims_count,
+                "details_count": details_count,
             })
 
         return scaling_results

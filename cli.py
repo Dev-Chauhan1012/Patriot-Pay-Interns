@@ -319,15 +319,28 @@ def display_benchmark_summary(
             print(f" Initial Patients : {res['initial_count']}")
             print(f" Synthetic Added  : {res['added_count']}")
             print(f" Final Total Count: {res['final_count']}")
+            if res.get("claims_count") is not None:
+                print(f" Claims Created   : {res.get('claims_count', 0)}")
+                print(f" Procedure Details: {res.get('details_count', 0)}")
         else:
             total_added = sum(r["added_count"] for r in scaling_results)
+            total_claims = sum(r.get("claims_count", 0) for r in scaling_results)
+            total_details = sum(r.get("details_count", 0) for r in scaling_results)
             print(f" Practices Scaled : {len(scaling_results)} practice(s)")
             for res in scaling_results:
+                claims_str = (
+                    f" | {res.get('claims_count', 0)} claims, {res.get('details_count', 0)} details"
+                    if "claims_count" in res
+                    else ""
+                )
                 print(
                     f"   • ID {res['practice_id']:<2} ({res['practice_name'][:28]}): "
-                    f"+{res['added_count']} synthetic ({res['initial_count']} -> {res['final_count']})"
+                    f"+{res['added_count']} synthetic ({res['initial_count']} -> {res['final_count']}){claims_str}"
                 )
-            print(f" Total Synthetic Added: {total_added}")
+            print(f" Total Synthetic Added: {total_added} patient(s)")
+            if total_claims > 0:
+                print(f" Total Claims Created : {total_claims}")
+                print(f" Total Details Created: {total_details}")
     print("==================================================")
 
 

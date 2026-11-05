@@ -1,21 +1,27 @@
 """Synthetic Patient Seeder.
 
 Provides clear, professional functions to validate practice configurations
-and generate synthetic patient volume to reach an exact target count.
+and generate synthetic patient volume to reach an exact target count,
+with synchronized claims and procedure line items.
 
 Design Principles:
 - Descriptive, self-documenting function and variable names.
 - Zero cryptic abbreviations.
 - Resilient database constraint compliance (10-digit phone, UTC timestamps, FK checks).
+- Relational synchronization: Patient creation automatically triggers claims & claim_details generation.
 """
 
 from datetime import datetime, timezone
 import random
 import sys
+from typing import Any, Dict, List, Optional, Tuple
 import uuid
+
+from psycopg2.extras import RealDictCursor, execute_values
 
 from db import Database
 import strategies
+import claims_seeder
 
 CELL_LINE_TYPE_CHOICES = ["FAKE", "LANDLINE", "CELLPHONE", "TOLL_FREE"]
 DEFAULT_PAPER_VERIFICATION_STATUS = "verification_pending"
@@ -131,8 +137,9 @@ def generate_and_insert_synthetic_patients(
     missing_patient_count: int,
     available_communication_approach_ids: list = None,
     batch_size: int = 1000,
-) -> int:
-    """Generate and batch-insert the exact number of synthetic patients required to reach the target count.
+    generate_claims: bool = True,
+) -> Tuple[int, int, int]:
+    """Generate and batch-insert synthetic patients, along with realistic claims and line items.
     
     Args:
         database: Active Database connection helper.
@@ -140,12 +147,13 @@ def generate_and_insert_synthetic_patients(
         missing_patient_count: The exact number of patients to generate and insert.
         available_communication_approach_ids: Optional approach IDs (retained for backward compatibility).
         batch_size: Number of records to generate and insert per batch.
+        generate_claims: Whether to generate realistic claims and claim_details for the new patients.
         
     Returns:
-        int: Total number of synthetic patients successfully inserted into the database.
+        Tuple[int, int, int]: (patients_created, claims_created, details_created).
     """
     if missing_patient_count <= 0:
-        return 0
+        return 0, 0, 0
 
     sql_bulk_insert_patient = """
         INSERT INTO patients (
@@ -170,71 +178,86 @@ def generate_and_insert_synthetic_patients(
             practice_id,
             preferred_language,
             payment_portal_token
-        ) VALUES (
-            %s, %s, %s, %s, %s,
-            %s, %s, %s, %s, %s,
-            %s, %s, %s, %s, %s,
-            %s, %s, %s, %s, %s,
-            %s
-        );
+        ) VALUES %s
+        RETURNING id, external_id, first_name, last_name, dob, practice_id;
     """
 
     total_patients_created = 0
     current_timestamp_utc = datetime.now(timezone.utc)
+    inserted_patient_records: List[Dict[str, Any]] = []
 
-    while total_patients_created < missing_patient_count:
-        current_batch_size = min(
-            batch_size, 
-            missing_patient_count - total_patients_created
+    cursor = database.conn.cursor(cursor_factory=RealDictCursor)
+    try:
+        while total_patients_created < missing_patient_count:
+            current_batch_size = min(
+                batch_size, 
+                missing_patient_count - total_patients_created
+            )
+            synthetic_patient_records = []
+
+            for _ in range(current_batch_size):
+                external_identifier = f"SYNTH-{uuid.uuid4().hex[:10].upper()}"
+                fake_first_name = strategies.generate_fake_value("fake_first_name")
+                fake_middle_name = strategies.generate_fake_value("fake_first_name")
+                fake_last_name = strategies.generate_fake_value("fake_last_name")
+                patient_gender = random.choice(["Male", "Female"])
+                ten_digit_phone_number = strategies.generate_fake_value("fake_phone")
+                fake_email_address = strategies.generate_fake_value("fake_email")
+                date_of_birth = strategies.fake.date_of_birth(minimum_age=18, maximum_age=85)
+                street_address = strategies.generate_fake_value("fake_address1")
+                city_name = strategies.generate_fake_value("fake_city")
+                state_abbreviation = strategies.generate_fake_value("fake_state")
+                postal_code = strategies.generate_fake_value("fake_zip_code")
+                cell_line_type = random.choice(CELL_LINE_TYPE_CHOICES)
+                arn_count = DEFAULT_ARN_COUNT
+                paper_verification_status = DEFAULT_PAPER_VERIFICATION_STATUS
+
+                synthetic_patient_records.append((
+                    external_identifier,
+                    fake_first_name,
+                    fake_middle_name,
+                    fake_last_name,
+                    patient_gender,
+                    ten_digit_phone_number,
+                    fake_email_address,
+                    date_of_birth,
+                    street_address,
+                    city_name,
+                    state_abbreviation,
+                    postal_code,
+                    cell_line_type,
+                    arn_count,
+                    paper_verification_status,
+                    current_timestamp_utc,
+                    current_timestamp_utc,
+                    None,  # communication_approach_id set to NULL
+                    practice_id,
+                    "en",
+                    None,  # payment_portal_token set to NULL
+                ))
+
+            returned_rows = execute_values(
+                cursor,
+                sql_bulk_insert_patient,
+                synthetic_patient_records,
+                page_size=500,
+                fetch=True,
+            )
+            inserted_patient_records.extend(returned_rows)
+            total_patients_created += len(returned_rows)
+
+    finally:
+        cursor.close()
+
+    total_claims_created = 0
+    total_details_created = 0
+
+    # Generate synchronized claims and procedure line items for all newly created patients
+    if generate_claims and inserted_patient_records:
+        total_claims_created, total_details_created = claims_seeder.create_claims_and_details_for_patients(
+            database=database,
+            patients=inserted_patient_records,
+            batch_size=batch_size,
         )
-        synthetic_patient_records = []
 
-        for _ in range(current_batch_size):
-            external_identifier = f"SYNTH-{uuid.uuid4().hex[:10].upper()}"
-            fake_first_name = strategies.generate_fake_value("fake_first_name")
-            fake_middle_name = strategies.generate_fake_value("fake_first_name")
-            fake_last_name = strategies.generate_fake_value("fake_last_name")
-            patient_gender = random.choice(["Male", "Female"])
-            ten_digit_phone_number = strategies.generate_fake_value("fake_phone")
-            fake_email_address = strategies.generate_fake_value("fake_email")
-            date_of_birth = strategies.fake.date_of_birth(minimum_age=18, maximum_age=85)
-            street_address = strategies.generate_fake_value("fake_address1")
-            city_name = strategies.generate_fake_value("fake_city")
-            state_abbreviation = strategies.generate_fake_value("fake_state")
-            postal_code = strategies.generate_fake_value("fake_zip_code")
-            cell_line_type = random.choice(CELL_LINE_TYPE_CHOICES)
-            arn_count = DEFAULT_ARN_COUNT
-            paper_verification_status = DEFAULT_PAPER_VERIFICATION_STATUS
-
-            synthetic_patient_records.append((
-                external_identifier,
-                fake_first_name,
-                fake_middle_name,
-                fake_last_name,
-                patient_gender,
-                ten_digit_phone_number,
-                fake_email_address,
-                date_of_birth,
-                street_address,
-                city_name,
-                state_abbreviation,
-                postal_code,
-                cell_line_type,
-                arn_count,
-                paper_verification_status,
-                current_timestamp_utc,
-                current_timestamp_utc,
-                None,  # communication_approach_id set to NULL
-                practice_id,
-                "en",
-                None,  # payment_portal_token set to NULL
-            ))
-
-        database.execute_many(
-            sql_bulk_insert_patient, 
-            synthetic_patient_records, 
-            page_size=500
-        )
-        total_patients_created += current_batch_size
-
-    return total_patients_created
+    return total_patients_created, total_claims_created, total_details_created
