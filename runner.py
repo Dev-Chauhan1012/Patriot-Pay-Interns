@@ -681,5 +681,4 @@ class AnonymizerRunner:
 
 
 if __name__ == "__main__":
-    from cli import main
-    main()
+    print("AnonymizerRunner service engine. To launch the interactive workflow, run: python cli.py")
