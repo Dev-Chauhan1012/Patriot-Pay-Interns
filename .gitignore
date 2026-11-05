@@ -1,0 +1,32 @@
+# Environment and secrets
+.env
+
+# Virtual environment
+.venv/
+venv/
+env/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Local database dumps and test data
+*.sql
+*.zip
+*.log
+
+# Local reports, presentations and scratch files
+presentation.html
+AWS_PERFORMANCE_BENCHMARK.md
+DEMO_METRICS_REPORT.md
+anonymize_phi.py
+scratch/

@@ -1,0 +1,4 @@
+faker>=25.0.0
+psycopg2-binary>=2.9.0
+pyyaml>=6.0
+
