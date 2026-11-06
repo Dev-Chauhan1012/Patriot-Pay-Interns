@@ -334,22 +334,27 @@ class AnonymizerRunner:
             ))
 
         sql_update = f"""
-            UPDATE {self.schema}.patients
-            SET first_name = %s,
-                middle_name = %s,
-                last_name = %s,
-                phone_number = %s,
-                email_address = %s,
-                dob = %s,
-                address1 = %s,
-                address2 = %s,
-                city = %s,
-                state = %s,
-                zip_code = %s,
-                external_id = %s
-            WHERE id = %s
+            UPDATE {self.schema}.patients p
+            SET first_name    = t.first_name,
+                middle_name   = t.middle_name,
+                last_name     = t.last_name,
+                phone_number  = t.phone_number,
+                email_address = t.email_address,
+                dob           = t.dob::date,
+                address1      = t.address1,
+                address2      = t.address2,
+                city          = t.city,
+                state         = t.state,
+                zip_code      = t.zip_code,
+                external_id   = t.external_id
+            FROM (VALUES %s) AS t(
+                first_name, middle_name, last_name, phone_number,
+                email_address, dob, address1, address2, city,
+                state, zip_code, external_id, id
+            )
+            WHERE p.id = t.id;
         """
-        self.db.execute_many(sql_update, all_patient_updates)
+        self.db.execute_values(sql_update, all_patient_updates, page_size=1000)
         self._cached_global_map = None  # Invalidate any previous global cache
 
     # -------------------------------------------------------------------------
@@ -472,14 +477,15 @@ class AnonymizerRunner:
             if cleaned_desc != row["description"]:
                 cd_updates.append((cleaned_desc, row["id"]))
 
-        # Bulk update claim_details in PostgreSQL in one single batch
+        # Bulk update claim_details in PostgreSQL in one single batch using execute_values
         if cd_updates:
             sql_update_cd = f"""
-                UPDATE {self.schema}.claim_details
-                SET description = %s
-                WHERE id = %s
+                UPDATE {self.schema}.claim_details cd
+                SET description = t.description
+                FROM (VALUES %s) AS t(description, id)
+                WHERE cd.id = t.id;
             """
-            self.db.execute_many(sql_update_cd, cd_updates)
+            self.db.execute_values(sql_update_cd, cd_updates, page_size=1000)
 
         # =====================================================================
         # B. TABLE: reminders_timeline | FIELD: message
@@ -507,14 +513,15 @@ class AnonymizerRunner:
             if cleaned_msg != row["message"]:
                 reminder_updates.append((cleaned_msg, row["id"]))
 
-        # Bulk update reminders_timeline in PostgreSQL in one single batch
+        # Bulk update reminders_timeline in PostgreSQL in one single batch using execute_values
         if reminder_updates:
             sql_update_reminders = f"""
-                UPDATE {self.schema}.reminders_timeline
-                SET message = %s
-                WHERE id = %s
+                UPDATE {self.schema}.reminders_timeline r
+                SET message = t.message
+                FROM (VALUES %s) AS t(message, id)
+                WHERE r.id = t.id;
             """
-            self.db.execute_many(sql_update_reminders, reminder_updates)
+            self.db.execute_values(sql_update_reminders, reminder_updates, page_size=1000)
 
         # Free compiled regex patterns from memory after Step 3 completes
         strategies.clear_regex_cache()
