@@ -39,16 +39,16 @@ def synchronize_claims_primary_key_sequences(database: Database) -> None:
 
     Guarantees that new synthetic inserts will never collide with existing primary keys.
     """
-    database.execute("""
+    database.execute(f"""
         SELECT setval(
-            'public.claims_id_seq',
-            COALESCE((SELECT MAX(id) FROM claims), 1),
-            (SELECT MAX(id) IS NOT NULL FROM claims)
+            COALESCE(pg_get_serial_sequence('{database.schema}.claims', 'id'), '{database.schema}.claims_id_seq'),
+            COALESCE((SELECT MAX(id) FROM {database.schema}.claims), 1),
+            (SELECT MAX(id) IS NOT NULL FROM {database.schema}.claims)
         );
         SELECT setval(
-            'public.claim_details_id_seq',
-            COALESCE((SELECT MAX(id) FROM claim_details), 1),
-            (SELECT MAX(id) IS NOT NULL FROM claim_details)
+            COALESCE(pg_get_serial_sequence('{database.schema}.claim_details', 'id'), '{database.schema}.claim_details_id_seq'),
+            COALESCE((SELECT MAX(id) FROM {database.schema}.claim_details), 1),
+            (SELECT MAX(id) IS NOT NULL FROM {database.schema}.claim_details)
         );
     """)
 

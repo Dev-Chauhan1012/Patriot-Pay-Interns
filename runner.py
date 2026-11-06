@@ -555,25 +555,46 @@ class AnonymizerRunner:
         # Step A1: Fetch all already-anonymized claims from the claims table (from Step 2)
         # We need:
         #   - id: to find the matching claim
-        #   - date_of_service: the shifted visit date
+        #   - external_id: the new fake claim external ID (e.g. CLM-XXXXXXXXXX)
         #   - patient_full_name: the new fake patient name
+        #   - patient_external_id: the new fake patient external ID (e.g. EXT-XXXXXXXXXX)
+        #   - date_of_service: the shifted visit date
         sql_fetch_parent_claims = f"""
-            SELECT id, date_of_service, patient_full_name
+            SELECT id, external_id, patient_full_name, patient_external_id, date_of_service
             FROM {self.schema}.claims
         """
         # Execute query to get all claims
         parent_claims = self.db.fetch_all(sql_fetch_parent_claims)
 
         # Build an instant lookup dictionary: {claim_id: claim_row}
-        parent_claims_by_id = {claim["id"]: claim for claim in parent_claims}
+        parent_claims_by_id = {
+            claim["id"]: {
+                "external_id": claim["external_id"],
+                "patient_full_name": claim["patient_full_name"],
+                "patient_external_id": claim.get("patient_external_id"),
+                "date_of_service": claim["date_of_service"],
+                "dos_str": (
+                    claim["date_of_service"].isoformat()
+                    if hasattr(claim["date_of_service"], "isoformat")
+                    else str(claim["date_of_service"])
+                )
+                if claim.get("date_of_service")
+                else None,
+            }
+            for claim in parent_claims
+        }
 
-        # Step A2: Fetch all rows from payment_timeline that need anonymization
+        # Step A2: Fetch all rows from payment_timeline that need anonymization,
+        # joining patient_timeline and patients to get patient_id and fallback target_name
         sql_fetch_payment_timeline = f"""
-            SELECT id, payment_id, payment_invoice_url, claims_snapshot, date_of_service
-            FROM {self.schema}.payment_timeline
-            WHERE payment_invoice_url IS NOT NULL 
-               OR claims_snapshot IS NOT NULL 
-               OR date_of_service IS NOT NULL;
+            SELECT pt.id, pt.payment_id, pt.payment_invoice_url, pt.claims_snapshot, pt.date_of_service as dos_array,
+                   p_tl.patient_id, p.full_name as patient_full_name
+            FROM {self.schema}.payment_timeline pt
+            LEFT JOIN {self.schema}.patient_timeline p_tl ON pt.patient_timeline_id = p_tl.id
+            LEFT JOIN {self.schema}.patients p ON p_tl.patient_id = p.id
+            WHERE pt.payment_invoice_url IS NOT NULL 
+               OR pt.claims_snapshot IS NOT NULL 
+               OR pt.date_of_service IS NOT NULL;
         """
         timeline_rows = self.db.fetch_all(sql_fetch_payment_timeline)
 
@@ -586,6 +607,9 @@ class AnonymizerRunner:
         # Loop through each payment timeline record one by one
         for row in timeline_rows:
             timeline_id = row["id"]
+            p_id = row.get("patient_id")
+            offset = self.patient_offsets.get(p_id)          # How many days this patient's dates are shifted
+            target_name = row.get("patient_full_name")       # The patient's new fake name from Table 1
 
             # --- FIELD 1: ANONYMIZE INVOICE URL ---
             original_invoice_url = row.get("payment_invoice_url")
@@ -598,29 +622,41 @@ class AnonymizerRunner:
             # Step 1: Scrub emails, phone numbers, and URLs
             cleaned_snapshot = strategies.sanitize_json(raw_snapshot, combined_map)
 
-            # Step 2: Synchronize shifted dates and fake names directly from parent claims
-            new_date_of_service_list = []
-
+            # Step 2: Synchronize shifted dates, fake names, and external IDs directly from parent claims
             if isinstance(cleaned_snapshot, list):
-                for claim_item in cleaned_snapshot:
-                    if isinstance(claim_item, dict):
-                        claim_id = claim_item.get("id")
-                        parent_claim = parent_claims_by_id.get(claim_id)
-                        if parent_claim:
-                            claim_item["patient_full_name"] = parent_claim["patient_full_name"]
-                            claim_item["date_of_service"] = str(parent_claim["date_of_service"])
-                            new_date_of_service_list.append(parent_claim["date_of_service"])
-
+                items = cleaned_snapshot
             elif isinstance(cleaned_snapshot, dict):
-                claim_id = cleaned_snapshot.get("id")
-                parent_claim = parent_claims_by_id.get(claim_id)
-                if parent_claim:
-                    cleaned_snapshot["patient_full_name"] = parent_claim["patient_full_name"]
-                    cleaned_snapshot["date_of_service"] = str(parent_claim["date_of_service"])
-                    new_date_of_service_list.append(parent_claim["date_of_service"])
+                items = [cleaned_snapshot]
+            else:
+                items = []
+
+            snapshot_dates = []
+            for claim_item in items:
+                if isinstance(claim_item, dict):
+                    cid = claim_item.get("id")
+                    if cid in parent_claims_by_id:
+                        matched = parent_claims_by_id[cid]
+                        claim_item["external_id"] = matched["external_id"]
+                        claim_item["patient_full_name"] = matched["patient_full_name"]
+                        if "patient_external_id" in claim_item and matched["patient_external_id"]:
+                            claim_item["patient_external_id"] = matched["patient_external_id"]
+                        if matched["date_of_service"]:
+                            claim_item["date_of_service"] = matched["dos_str"]
+                            snapshot_dates.append(matched["date_of_service"])
+                    else:
+                        if target_name:
+                            claim_item["patient_full_name"] = target_name
+                        if claim_item.get("date_of_service") and offset:
+                            claim_item["date_of_service"] = strategies.shift_date(claim_item["date_of_service"], offset)
 
             # --- FIELD 3: UPDATE DATE_OF_SERVICE ARRAY COLUMN ---
-            final_dos_array = new_date_of_service_list if new_date_of_service_list else row.get("date_of_service")
+            dos_array = row.get("dos_array")
+            if snapshot_dates:
+                final_dos_array = snapshot_dates
+            elif isinstance(dos_array, list) and offset:
+                final_dos_array = [strategies.shift_date(d, offset) for d in dos_array]
+            else:
+                final_dos_array = dos_array
 
             # Save these shifted dates for this payment_id so payments table can copy them directly!
             if row.get("payment_id") and final_dos_array:
@@ -700,112 +736,6 @@ class AnonymizerRunner:
                 WHERE id = %s
             """
             self.db.execute_many(sql_update_payments, payment_updates)
-
-        # =====================================================================
-        # B. TABLE: payment_timeline | FIELDS: payment_invoice_url, claims_snapshot, date_of_service
-        # =====================================================================
-        # Fetch timeline rows and join patients to get:
-        # 1. patient_id: To look up their date shift offset days.
-        # 2. patient_full_name: The fake name assigned to this patient in Table 1 (patients).
-        # Fetch freshly updated claims into a dictionary mapping for snapshot and timeline synchronization
-        claims_rows = self.db.fetch_all(
-            f"SELECT id, external_id, patient_full_name, patient_external_id, date_of_service FROM {self.schema}.claims"
-        )
-        claims_dict = {
-            r["id"]: {
-                "external_id": r["external_id"],
-                "patient_full_name": r["patient_full_name"],
-                "patient_external_id": r.get("patient_external_id"),
-                "date_of_service": r["date_of_service"],
-                "dos_str": (
-                    r["date_of_service"].isoformat()
-                    if hasattr(r["date_of_service"], "isoformat")
-                    else str(r["date_of_service"])
-                )
-                if r.get("date_of_service")
-                else None,
-            }
-            for r in claims_rows
-        }
-
-        sql_fetch_ptl = f"""
-            SELECT pt.id, pt.payment_invoice_url, pt.claims_snapshot, pt.date_of_service as dos_array,
-                   p_tl.patient_id, p.full_name as patient_full_name
-            FROM {self.schema}.payment_timeline pt
-            LEFT JOIN {self.schema}.patient_timeline p_tl ON pt.patient_timeline_id = p_tl.id
-            LEFT JOIN {self.schema}.patients p ON p_tl.patient_id = p.id
-            WHERE pt.payment_invoice_url IS NOT NULL 
-               OR pt.claims_snapshot IS NOT NULL 
-               OR pt.date_of_service IS NOT NULL
-        """
-        ptl_rows = self.db.fetch_all(sql_fetch_ptl)
-
-        ptl_updates = []
-        for row in ptl_rows:
-            p_id = row.get("patient_id")
-            offset = self.patient_offsets.get(p_id)          # How many days this patient's dates are shifted
-            target_name = row.get("patient_full_name")       # The patient's new fake name from Table 1
-
-            # Convert invoice URL to safe test URL
-            orig_url = row.get("payment_invoice_url")
-            fake_url = self.url_registry.get_or_create(orig_url) if orig_url else None
-            if orig_url and fake_url:
-                combined_map[orig_url] = fake_url
-
-            # Synchronize the Snapshot and extract exact matching claim dates of service
-            raw_snap = row.get("claims_snapshot")
-            snap_list = json.loads(raw_snap) if isinstance(raw_snap, str) else raw_snap
-
-            if isinstance(snap_list, list):
-                items = snap_list
-            elif isinstance(snap_list, dict):
-                items = [snap_list]
-            else:
-                items = []
-
-            snapshot_dates = []
-            for claim_item in items:
-                if isinstance(claim_item, dict):
-                    cid = claim_item.get("id")
-                    if cid in claims_dict:
-                        claim_item["external_id"] = claims_dict[cid]["external_id"]
-                        claim_item["patient_full_name"] = claims_dict[cid]["patient_full_name"]
-                        if "patient_external_id" in claim_item and claims_dict[cid]["patient_external_id"]:
-                            claim_item["patient_external_id"] = claims_dict[cid]["patient_external_id"]
-                        if claims_dict[cid]["date_of_service"]:
-                            claim_item["date_of_service"] = claims_dict[cid]["dos_str"]
-                            snapshot_dates.append(claims_dict[cid]["date_of_service"])
-                    else:
-                        if target_name:
-                            claim_item["patient_full_name"] = target_name
-                        if claim_item.get("date_of_service") and offset:
-                            claim_item["date_of_service"] = strategies.shift_date(claim_item["date_of_service"], offset)
-
-            json_snapshot = json.dumps(snap_list) if snap_list is not None else None
-
-            # In payment_timeline, the column 'date_of_service' is an array of dates (e.g. ['2023-01-10', '2023-02-15']).
-            # We synchronize it directly from the matched claims in claims_snapshot for 100% consistency across all 3 tables.
-            dos_array = row.get("dos_array")
-            if snapshot_dates:
-                new_dos_array = snapshot_dates
-            elif isinstance(dos_array, list) and offset:
-                new_dos_array = [strategies.shift_date(d, offset) for d in dos_array]
-            else:
-                new_dos_array = dos_array
-
-            # Pack the tuple matching the SQL query: (fake_url, json_snapshot, new_dos_array, row_id)
-            ptl_updates.append((fake_url, json_snapshot, new_dos_array, row["id"]))
-
-        # Bulk update payment_timeline in PostgreSQL in one single batch
-        if ptl_updates:
-            sql_update_ptl = f"""
-                UPDATE {self.schema}.payment_timeline
-                SET payment_invoice_url = %s,
-                    claims_snapshot = %s,
-                    date_of_service = %s
-                WHERE id = %s
-            """
-            self.db.execute_many(sql_update_ptl, ptl_updates)
 
 
 if __name__ == "__main__":

@@ -248,7 +248,7 @@ def prompt_for_integer(
             print(f"Invalid {error_label}: please enter a valid integer.")
         except KeyboardInterrupt:
             print("\nOperation cancelled by user.")
-            sys.exit(0)
+            sys.exit(0) 
 
 
 def prompt_for_confirmation() -> bool:

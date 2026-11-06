@@ -21,7 +21,6 @@ from psycopg2.extras import RealDictCursor, execute_values
 import claims_seeder
 from db import Database
 import strategies
-import claims_seeder
 
 CELL_LINE_TYPE_CHOICES = ["FAKE", "LANDLINE", "CELLPHONE", "TOLL_FREE"]
 DEFAULT_PAPER_VERIFICATION_STATUS = "verification_pending"
@@ -60,11 +59,11 @@ def synchronize_patient_primary_key_sequence(database: Database) -> None:
     
     Guarantees that new synthetic patient inserts will never collide with existing primary keys.
     """
-    database.execute("""
+    database.execute(f"""
         SELECT setval(
-            'public.patients_id_seq',
-            COALESCE((SELECT MAX(id) FROM patients), 1),
-            (SELECT MAX(id) IS NOT NULL FROM patients)
+            COALESCE(pg_get_serial_sequence('{database.schema}.patients', 'id'), '{database.schema}.patients_id_seq'),
+            COALESCE((SELECT MAX(id) FROM {database.schema}.patients), 1),
+            (SELECT MAX(id) IS NOT NULL FROM {database.schema}.patients)
         );
     """)
     claims_seeder.synchronize_claims_primary_key_sequences(database)
@@ -233,7 +232,11 @@ def generate_and_insert_synthetic_patients(
                     paper_verification_status,
                     current_timestamp_utc,
                     current_timestamp_utc,
-                    None,  # communication_approach_id set to NULL
+                    (
+                        random.choice(available_communication_approach_ids)
+                        if available_communication_approach_ids and available_communication_approach_ids[0] is not None
+                        else None
+                    ),
                     practice_id,
                     "en",
                     None,  # payment_portal_token set to NULL
