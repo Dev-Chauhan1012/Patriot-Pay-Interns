@@ -149,6 +149,10 @@ class AnonymizerRunner:
         except Exception:
             # In case of any error, automatically roll back to protect original data
             self.db.rollback()
+            self.patient_name_maps.clear()
+            self.patient_offsets.clear()
+            self._cached_global_map = None
+            strategies.clear_regex_cache()
             raise
 
     def scale_practice_patient_volume(
@@ -511,6 +515,9 @@ class AnonymizerRunner:
                 WHERE id = %s
             """
             self.db.execute_many(sql_update_reminders, reminder_updates)
+
+        # Free compiled regex patterns from memory after Step 3 completes
+        strategies.clear_regex_cache()
 
     # -------------------------------------------------------------------------
     # STEP 4: Anonymize JSON Metadata & URL

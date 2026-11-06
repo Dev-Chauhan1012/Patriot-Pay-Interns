@@ -106,7 +106,9 @@ def shift_date(
         return val + timedelta(days=days)
 
     if isinstance(val, str):
-        parsed_date = date.fromisoformat(val)
+        # Extract YYYY-MM-DD cleanly even if string has timestamp or timezone (e.g. 2022-02-15 14:30:00)
+        clean_date_str = val.strip().split("T")[0].split(" ")[0]
+        parsed_date = date.fromisoformat(clean_date_str)
         return (parsed_date + timedelta(days=days)).isoformat()
 
     raise TypeError(f"Unsupported date type: {type(val).__name__}")
@@ -154,7 +156,13 @@ def generate_different_value(
     )
 
 
+MAX_REGEX_CACHE_SIZE: int = 1000
 _REGEX_CACHE: Dict[Tuple[int, int], Tuple[Optional[re.Pattern], Dict[str, str]]] = {}
+
+
+def clear_regex_cache() -> None:
+    """Clear the compiled regex cache to reclaim memory."""
+    _REGEX_CACHE.clear()
 
 
 def _get_compiled_replacer(
@@ -178,6 +186,10 @@ def _get_compiled_replacer(
     )
     pattern = re.compile(pattern_str, re.IGNORECASE)
     lower_map = {k.lower(): v for k, v in replacement_map.items()}
+
+    # Prevent unbounded memory growth: evict the oldest cached regex if limit reached
+    if len(_REGEX_CACHE) >= MAX_REGEX_CACHE_SIZE:
+        _REGEX_CACHE.pop(next(iter(_REGEX_CACHE)), None)
 
     _REGEX_CACHE[cache_key] = (pattern, lower_map)
     return pattern, lower_map

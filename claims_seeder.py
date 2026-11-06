@@ -88,20 +88,19 @@ def generate_claim_financials() -> Tuple[Decimal, Decimal, Decimal, Decimal, Dec
 def generate_fake_date_of_service(patient_dob: Optional[date] = None) -> date:
     """Generate a realistic past date of service (past 30 to 365 days, strictly after DOB)."""
     today = date.today()
-    days_ago = random.randint(30, 365)
-    candidate_date = today - timedelta(days=days_ago)
 
     if patient_dob and isinstance(patient_dob, date):
         # Service date must be at least 18 years after birth
         earliest_allowed = patient_dob + timedelta(days=365 * 18)
-        if candidate_date <= earliest_allowed:
-            candidate_date = earliest_allowed + timedelta(days=random.randint(30, 365))
+        if earliest_allowed >= today:
+            return today
+        # Choose a date strictly between earliest_allowed and today
+        max_days_back = min(365, max(1, (today - earliest_allowed).days))
+        days_ago = random.randint(1, max_days_back)
+        return today - timedelta(days=days_ago)
 
-    # Guard against future dates
-    if candidate_date > today:
-        candidate_date = today - timedelta(days=random.randint(1, 30))
-
-    return candidate_date
+    days_ago = random.randint(30, 365)
+    return today - timedelta(days=days_ago)
 
 
 def create_claims_and_details_for_patients(
