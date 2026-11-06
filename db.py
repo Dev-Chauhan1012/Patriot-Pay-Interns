@@ -82,14 +82,16 @@ class Database:
         self, 
         sql: str, 
         param_list: Sequence[Sequence[Any]], 
-        page_size: int = 1000
-    ) -> None:
+        page_size: int = 1000,
+        fetch: bool = False
+    ) -> Any:
         """Run a query using inline (VALUES %s) without creating temporary tables."""
         if not param_list:
-            return
-        cursor = self.conn.cursor()
+            return [] if fetch else None
+        cursor = self.conn.cursor(cursor_factory=RealDictCursor if fetch else None)
         try:
-            execute_values(cursor, sql, param_list, page_size=page_size)
+            results = execute_values(cursor, sql, param_list, page_size=page_size, fetch=fetch)
+            return results if fetch else None
         finally:
             cursor.close()
 

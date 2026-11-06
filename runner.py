@@ -149,6 +149,10 @@ class AnonymizerRunner:
         except Exception:
             # In case of any error, automatically roll back to protect original data
             self.db.rollback()
+            self.patient_name_maps.clear()
+            self.patient_offsets.clear()
+            self._cached_global_map = None
+            strategies.clear_regex_cache()
             raise
 
     def scale_practice_patient_volume(
@@ -156,9 +160,10 @@ class AnonymizerRunner:
         practice_id: int, 
         target_patient_count: int, 
         batch_size: int = 1000, 
-        is_dry_run: bool = False
-    ) -> Tuple[int, int, int]:
-        """Scale a specific practice to target_patient_count by inserting synthetic patients."""
+        is_dry_run: bool = False,
+        claims_per_patient: Optional[int] = None,
+    ) -> Tuple[int, int, int, int, int]:
+        """Scale a specific practice to target_patient_count by inserting synthetic patients, claims, and claim details."""
         if target_patient_count < 0:
             raise ValueError(f"Target patient count cannot be negative, got {target_patient_count}.")
         if target_patient_count > 10000:
@@ -172,24 +177,101 @@ class AnonymizerRunner:
         missing_patient_count = target_patient_count - existing_patient_count
 
         newly_created_patient_count = 0
-        if missing_patient_count > 0 and not is_dry_run:
-            newly_created_patient_count = patient_seeder.generate_and_insert_synthetic_patients(
+        newly_created_claims_count = 0
+        newly_created_details_count = 0
+
+        if missing_patient_count > 0:
+            (
+                newly_created_patient_count,
+                newly_created_claims_count,
+                newly_created_details_count,
+            ) = patient_seeder.generate_and_insert_synthetic_patients(
                 database=self.db,
                 practice_id=practice_id,
                 missing_patient_count=missing_patient_count,
                 available_communication_approach_ids=available_approach_ids,
                 batch_size=batch_size,
+                claims_per_patient=claims_per_patient,
             )
 
         final_total_patient_count = existing_patient_count + newly_created_patient_count
-        return existing_patient_count, newly_created_patient_count, final_total_patient_count
+        return (
+            existing_patient_count,
+            newly_created_patient_count,
+            final_total_patient_count,
+            newly_created_claims_count,
+            newly_created_details_count,
+        )
+
+    def scale_multiple_practices_patient_volume(
+        self,
+        practice_targets: list[dict],
+        batch_size: int = 1000,
+        is_dry_run: bool = False,
+        claims_per_patient: Optional[int] = None,
+    ) -> list[dict]:
+        """Scale multiple practices to their target patient counts in a single workflow.
+        
+        Args:
+            practice_targets: List of dicts, each containing:
+                - 'id': Practice ID
+                - 'name': Practice name
+                - 'target_count': Target patient count
+                - 'existing_count': Initial patient count
+                - 'missing_count': Number of synthetic patients needed
+            batch_size: Batch size for inserting synthetic records.
+            is_dry_run: If True, skips actual inserts for simulation.
+            claims_per_patient: Number of claims to create per patient (1, 2, 3), or None for random 1-3.
+            
+        Returns:
+            list[dict]: Execution summary per practice with initial, added, and final counts,
+                        as well as claims and procedure details counts.
+        """
+        # Synchronize primary key sequence once upfront for all practices
+        patient_seeder.synchronize_patient_primary_key_sequence(self.db)
+        available_approach_ids = patient_seeder.fetch_available_communication_approach_ids(self.db)
+
+        scaling_results = []
+        for p in practice_targets:
+            pid = p["id"]
+            pname = p.get("name", f"Practice {pid}")
+            target_count = p["target_count"]
+            existing_count = p.get("existing_count", 0)
+            missing_count = p.get("missing_count", max(0, target_count - existing_count))
+
+            newly_created_count = 0
+            claims_count = 0
+            details_count = 0
+            if missing_count > 0:
+                newly_created_count, claims_count, details_count = patient_seeder.generate_and_insert_synthetic_patients(
+                    database=self.db,
+                    practice_id=pid,
+                    missing_patient_count=missing_count,
+                    available_communication_approach_ids=available_approach_ids,
+                    batch_size=batch_size,
+                    claims_per_patient=claims_per_patient,
+                )
+
+            final_total_count = existing_count + newly_created_count
+            scaling_results.append({
+                "practice_id": pid,
+                "practice_name": pname,
+                "initial_count": existing_count,
+                "added_count": newly_created_count,
+                "final_count": final_total_count,
+                "target_count": target_count,
+                "claims_count": claims_count,
+                "details_count": details_count,
+            })
+
+        return scaling_results
 
     # -------------------------------------------------------------------------
     # STEP 1: Anonymize Root 'patients' in Bulk
     # -------------------------------------------------------------------------
     def step1_anonymize_patients(self) -> None:
         sql_fetch = f"""
-            SELECT id, full_name, first_name, middle_name, last_name, dob, email_address
+            SELECT id, full_name, first_name, middle_name, last_name, dob, email_address, external_id
             FROM {self.schema}.patients
         """
         rows = self.db.fetch_all(sql_fetch)
@@ -210,6 +292,12 @@ class AnonymizerRunner:
             fake_last = strategies.generate_different_value("fake_last_name", orig_last)
             fake_full = f"{fake_first} {fake_last}"
             fake_email = strategies.generate_fake_value("fake_email")
+            orig_ext_id = row.get("external_id")
+            fake_external_id = (
+                strategies.generate_different_value("fake_external_id", orig_ext_id)
+                if orig_ext_id
+                else strategies.generate_fake_value("fake_external_id")
+            )
 
             offset = strategies.stable_date_offset(patient_id)
             shifted_dob = strategies.shift_date(row.get("dob"), offset)
@@ -241,25 +329,32 @@ class AnonymizerRunner:
                 strategies.generate_fake_value("fake_city"),
                 strategies.generate_fake_value("fake_state"),
                 strategies.generate_fake_value("fake_zip_code"),
+                fake_external_id,
                 patient_id,
             ))
 
         sql_update = f"""
-            UPDATE {self.schema}.patients
-            SET first_name = %s,
-                middle_name = %s,
-                last_name = %s,
-                phone_number = %s,
-                email_address = %s,
-                dob = %s,
-                address1 = %s,
-                address2 = %s,
-                city = %s,
-                state = %s,
-                zip_code = %s
-            WHERE id = %s
+            UPDATE {self.schema}.patients p
+            SET first_name    = t.first_name,
+                middle_name   = t.middle_name,
+                last_name     = t.last_name,
+                phone_number  = t.phone_number,
+                email_address = t.email_address,
+                dob           = t.dob::date,
+                address1      = t.address1,
+                address2      = t.address2,
+                city          = t.city,
+                state         = t.state,
+                zip_code      = t.zip_code,
+                external_id   = t.external_id
+            FROM (VALUES %s) AS t(
+                first_name, middle_name, last_name, phone_number,
+                email_address, dob, address1, address2, city,
+                state, zip_code, external_id, id
+            )
+            WHERE p.id = t.id;
         """
-        self.db.execute_many(sql_update, all_patient_updates)
+        self.db.execute_values(sql_update, all_patient_updates, page_size=1000)
         self._cached_global_map = None  # Invalidate any previous global cache
 
     # -------------------------------------------------------------------------
@@ -280,8 +375,10 @@ class AnonymizerRunner:
         # never exceed today's date (preventing future claim anomalies and check-constraint violations).
         sql_join_claims = f"""
             UPDATE {self.schema}.claims c
-            SET patient_full_name = p.full_name,
-                date_of_service   = LEAST(
+            SET patient_full_name   = p.full_name,
+                patient_external_id = p.external_id,
+                external_id         = 'CLM-' || UPPER(SUBSTRING(MD5(c.id::text || '-claim-salt'), 1, 10)),
+                date_of_service     = LEAST(
                     (c.date_of_service + (t.offset_days || ' days')::interval)::date,
                     CURRENT_DATE
                 )
@@ -294,13 +391,14 @@ class AnonymizerRunner:
         # 2. Synchronize child claim_details line items with parent claims date_of_service
         # In the original database, each claim detail line item shares the exact date of service
         # of its parent claim. We update them directly from claims to ensure 100% synchronization.
-        sql_sync_claim_details_dos = f"""
+        sql_sync_claim_details = f"""
             UPDATE {self.schema}.claim_details cd
             SET date_of_service = c.date_of_service
             FROM {self.schema}.claims c
-            WHERE cd.claim_id = c.id;
+            WHERE cd.claim_id = c.id
+              AND c.date_of_service IS NOT NULL;
         """
-        self.db.execute(sql_sync_claim_details_dos)
+        self.db.execute(sql_sync_claim_details)
 
         # 3. Update Doctor/Provider names (distinct bulk update)
         sql_distinct_providers = f"""
@@ -379,14 +477,15 @@ class AnonymizerRunner:
             if cleaned_desc != row["description"]:
                 cd_updates.append((cleaned_desc, row["id"]))
 
-        # Bulk update claim_details in PostgreSQL in one single batch
+        # Bulk update claim_details in PostgreSQL in one single batch using execute_values
         if cd_updates:
             sql_update_cd = f"""
-                UPDATE {self.schema}.claim_details
-                SET description = %s
-                WHERE id = %s
+                UPDATE {self.schema}.claim_details cd
+                SET description = t.description
+                FROM (VALUES %s) AS t(description, id)
+                WHERE cd.id = t.id;
             """
-            self.db.execute_many(sql_update_cd, cd_updates)
+            self.db.execute_values(sql_update_cd, cd_updates, page_size=1000)
 
         # =====================================================================
         # B. TABLE: reminders_timeline | FIELD: message
@@ -414,14 +513,18 @@ class AnonymizerRunner:
             if cleaned_msg != row["message"]:
                 reminder_updates.append((cleaned_msg, row["id"]))
 
-        # Bulk update reminders_timeline in PostgreSQL in one single batch
+        # Bulk update reminders_timeline in PostgreSQL in one single batch using execute_values
         if reminder_updates:
             sql_update_reminders = f"""
-                UPDATE {self.schema}.reminders_timeline
-                SET message = %s
-                WHERE id = %s
+                UPDATE {self.schema}.reminders_timeline r
+                SET message = t.message
+                FROM (VALUES %s) AS t(message, id)
+                WHERE r.id = t.id;
             """
-            self.db.execute_many(sql_update_reminders, reminder_updates)
+            self.db.execute_values(sql_update_reminders, reminder_updates, page_size=1000)
+
+        # Free compiled regex patterns from memory after Step 3 completes
+        strategies.clear_regex_cache()
 
     # -------------------------------------------------------------------------
     # STEP 4: Anonymize JSON Metadata & URL
@@ -466,25 +569,46 @@ class AnonymizerRunner:
         # Step A1: Fetch all already-anonymized claims from the claims table (from Step 2)
         # We need:
         #   - id: to find the matching claim
-        #   - date_of_service: the shifted visit date
+        #   - external_id: the new fake claim external ID (e.g. CLM-XXXXXXXXXX)
         #   - patient_full_name: the new fake patient name
+        #   - patient_external_id: the new fake patient external ID (e.g. EXT-XXXXXXXXXX)
+        #   - date_of_service: the shifted visit date
         sql_fetch_parent_claims = f"""
-            SELECT id, date_of_service, patient_full_name
+            SELECT id, external_id, patient_full_name, patient_external_id, date_of_service
             FROM {self.schema}.claims
         """
         # Execute query to get all claims
         parent_claims = self.db.fetch_all(sql_fetch_parent_claims)
 
         # Build an instant lookup dictionary: {claim_id: claim_row}
-        parent_claims_by_id = {claim["id"]: claim for claim in parent_claims}
+        parent_claims_by_id = {
+            claim["id"]: {
+                "external_id": claim["external_id"],
+                "patient_full_name": claim["patient_full_name"],
+                "patient_external_id": claim.get("patient_external_id"),
+                "date_of_service": claim["date_of_service"],
+                "dos_str": (
+                    claim["date_of_service"].isoformat()
+                    if hasattr(claim["date_of_service"], "isoformat")
+                    else str(claim["date_of_service"])
+                )
+                if claim.get("date_of_service")
+                else None,
+            }
+            for claim in parent_claims
+        }
 
-        # Step A2: Fetch all rows from payment_timeline that need anonymization
+        # Step A2: Fetch all rows from payment_timeline that need anonymization,
+        # joining patient_timeline and patients to get patient_id and fallback target_name
         sql_fetch_payment_timeline = f"""
-            SELECT id, payment_id, payment_invoice_url, claims_snapshot, date_of_service
-            FROM {self.schema}.payment_timeline
-            WHERE payment_invoice_url IS NOT NULL 
-               OR claims_snapshot IS NOT NULL 
-               OR date_of_service IS NOT NULL;
+            SELECT pt.id, pt.payment_id, pt.payment_invoice_url, pt.claims_snapshot, pt.date_of_service as dos_array,
+                   p_tl.patient_id, p.full_name as patient_full_name
+            FROM {self.schema}.payment_timeline pt
+            LEFT JOIN {self.schema}.patient_timeline p_tl ON pt.patient_timeline_id = p_tl.id
+            LEFT JOIN {self.schema}.patients p ON p_tl.patient_id = p.id
+            WHERE pt.payment_invoice_url IS NOT NULL 
+               OR pt.claims_snapshot IS NOT NULL 
+               OR pt.date_of_service IS NOT NULL;
         """
         timeline_rows = self.db.fetch_all(sql_fetch_payment_timeline)
 
@@ -497,6 +621,9 @@ class AnonymizerRunner:
         # Loop through each payment timeline record one by one
         for row in timeline_rows:
             timeline_id = row["id"]
+            p_id = row.get("patient_id")
+            offset = self.patient_offsets.get(p_id)          # How many days this patient's dates are shifted
+            target_name = row.get("patient_full_name")       # The patient's new fake name from Table 1
 
             # --- FIELD 1: ANONYMIZE INVOICE URL ---
             original_invoice_url = row.get("payment_invoice_url")
@@ -509,29 +636,41 @@ class AnonymizerRunner:
             # Step 1: Scrub emails, phone numbers, and URLs
             cleaned_snapshot = strategies.sanitize_json(raw_snapshot, combined_map)
 
-            # Step 2: Synchronize shifted dates and fake names directly from parent claims
-            new_date_of_service_list = []
-
+            # Step 2: Synchronize shifted dates, fake names, and external IDs directly from parent claims
             if isinstance(cleaned_snapshot, list):
-                for claim_item in cleaned_snapshot:
-                    if isinstance(claim_item, dict):
-                        claim_id = claim_item.get("id")
-                        parent_claim = parent_claims_by_id.get(claim_id)
-                        if parent_claim:
-                            claim_item["patient_full_name"] = parent_claim["patient_full_name"]
-                            claim_item["date_of_service"] = str(parent_claim["date_of_service"])
-                            new_date_of_service_list.append(parent_claim["date_of_service"])
-
+                items = cleaned_snapshot
             elif isinstance(cleaned_snapshot, dict):
-                claim_id = cleaned_snapshot.get("id")
-                parent_claim = parent_claims_by_id.get(claim_id)
-                if parent_claim:
-                    cleaned_snapshot["patient_full_name"] = parent_claim["patient_full_name"]
-                    cleaned_snapshot["date_of_service"] = str(parent_claim["date_of_service"])
-                    new_date_of_service_list.append(parent_claim["date_of_service"])
+                items = [cleaned_snapshot]
+            else:
+                items = []
+
+            snapshot_dates = []
+            for claim_item in items:
+                if isinstance(claim_item, dict):
+                    cid = claim_item.get("id")
+                    if cid in parent_claims_by_id:
+                        matched = parent_claims_by_id[cid]
+                        claim_item["external_id"] = matched["external_id"]
+                        claim_item["patient_full_name"] = matched["patient_full_name"]
+                        if "patient_external_id" in claim_item and matched["patient_external_id"]:
+                            claim_item["patient_external_id"] = matched["patient_external_id"]
+                        if matched["date_of_service"]:
+                            claim_item["date_of_service"] = matched["dos_str"]
+                            snapshot_dates.append(matched["date_of_service"])
+                    else:
+                        if target_name:
+                            claim_item["patient_full_name"] = target_name
+                        if claim_item.get("date_of_service") and offset:
+                            claim_item["date_of_service"] = strategies.shift_date(claim_item["date_of_service"], offset)
 
             # --- FIELD 3: UPDATE DATE_OF_SERVICE ARRAY COLUMN ---
-            final_dos_array = new_date_of_service_list if new_date_of_service_list else row.get("date_of_service")
+            dos_array = row.get("dos_array")
+            if snapshot_dates:
+                final_dos_array = snapshot_dates
+            elif isinstance(dos_array, list) and offset:
+                final_dos_array = [strategies.shift_date(d, offset) for d in dos_array]
+            else:
+                final_dos_array = dos_array
 
             # Save these shifted dates for this payment_id so payments table can copy them directly!
             if row.get("payment_id") and final_dos_array:

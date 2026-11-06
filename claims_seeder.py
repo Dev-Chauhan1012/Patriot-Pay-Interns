@@ -5,7 +5,7 @@ and synchronized claim details line items for newly created synthetic patients.
 
 Design Principles:
 - Single Responsibility: Handles billing claims and procedure line items.
-- Financial Consistency: due = fee - paid - insurance - network_discount (never negative).
+- Financial Consistency: due = fee - paid - insurance - network_discount (strictly >= 0.00, no negative balances).
 - Relational Integrity: Strict foreign key compliance (patient_id, practice_id, claim_id).
 - Bulk Performance: Batched multi-row inserts via psycopg2 execute_values.
 """
@@ -34,22 +34,40 @@ CPT_PROCEDURE_CATALOG: List[str] = [
     "99385: PREVENTIVE MEDICINE NEW PATIENT 18-39 YRS",
 ]
 
+# Cached attending doctor rosters per practice (20 to 30 doctors each)
+# Mirrors real-world medical staff rosters and eliminates redundant Faker calls at scale
+_PRACTICE_DOCTOR_ROSTERS: Dict[Any, List[str]] = {}
+
+
+def get_practice_doctor_roster(practice_id: Any) -> List[str]:
+    """Retrieve or generate a staff roster of 20 to 30 doctors for a given practice."""
+    if practice_id not in _PRACTICE_DOCTOR_ROSTERS:
+        _PRACTICE_DOCTOR_ROSTERS[practice_id] = [
+            strategies.generate_fake_value("fake_provider_name")
+            for _ in range(random.randint(20, 30))
+        ]
+    return _PRACTICE_DOCTOR_ROSTERS[practice_id]
+
+
+def clear_doctor_rosters() -> None:
+    """Clear cached doctor rosters (useful for test resets)."""
+    _PRACTICE_DOCTOR_ROSTERS.clear()
 
 def synchronize_claims_primary_key_sequences(database: Database) -> None:
     """Synchronize claims and claim_details PostgreSQL identity sequences.
 
     Guarantees that new synthetic inserts will never collide with existing primary keys.
     """
-    database.execute("""
+    database.execute(f"""
         SELECT setval(
-            'public.claims_id_seq',
-            COALESCE((SELECT MAX(id) FROM claims), 1),
-            (SELECT MAX(id) IS NOT NULL FROM claims)
+            COALESCE(pg_get_serial_sequence('{database.schema}.claims', 'id'), '{database.schema}.claims_id_seq'),
+            COALESCE((SELECT MAX(id) FROM {database.schema}.claims), 1),
+            (SELECT MAX(id) IS NOT NULL FROM {database.schema}.claims)
         );
         SELECT setval(
-            'public.claim_details_id_seq',
-            COALESCE((SELECT MAX(id) FROM claim_details), 1),
-            (SELECT MAX(id) IS NOT NULL FROM claim_details)
+            COALESCE(pg_get_serial_sequence('{database.schema}.claim_details', 'id'), '{database.schema}.claim_details_id_seq'),
+            COALESCE((SELECT MAX(id) FROM {database.schema}.claim_details), 1),
+            (SELECT MAX(id) IS NOT NULL FROM {database.schema}.claim_details)
         );
     """)
 
@@ -59,7 +77,7 @@ def generate_claim_financials() -> Tuple[Decimal, Decimal, Decimal, Decimal, Dec
 
     Returns:
         Tuple of (fee, paid, insurance, network_discount, due)
-        Invariant: due = fee - paid - insurance - network_discount (always >= 0.00).
+        Invariant: due = fee - paid - insurance - network_discount (strictly >= 0.00).
     """
     # Total charges: random dollar amount between $120.00 and $380.00
     fee = Decimal(random.randint(120, 380)).quantize(Decimal("0.01"))
@@ -72,13 +90,16 @@ def generate_claim_financials() -> Tuple[Decimal, Decimal, Decimal, Decimal, Dec
     insurance_rate = Decimal(str(round(random.uniform(0.40, 0.60), 2)))
     insurance = (fee * insurance_rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
-    # Patient payment: $0.00 to $30.00 (capped at remaining balance so due never goes negative)
     remaining_balance = max(Decimal("0.00"), fee - discount - insurance)
+
+    # Standard positive balance: copay between $0.00 and $30.00 (strictly capped at remaining balance)
     paid_attempt = Decimal(random.randint(0, 30)).quantize(Decimal("0.01"))
     paid = min(remaining_balance, paid_attempt)
 
-    # Patient responsibility (due)
+    # Patient responsibility (strictly non-negative due >= 0.00)
     due = (fee - paid - insurance - discount).quantize(Decimal("0.01"))
+    if due < Decimal("0.00"):
+        due = Decimal("0.00")
 
     return fee, paid, insurance, discount, due
 
@@ -86,20 +107,19 @@ def generate_claim_financials() -> Tuple[Decimal, Decimal, Decimal, Decimal, Dec
 def generate_fake_date_of_service(patient_dob: Optional[date] = None) -> date:
     """Generate a realistic past date of service (past 30 to 365 days, strictly after DOB)."""
     today = date.today()
-    days_ago = random.randint(30, 365)
-    candidate_date = today - timedelta(days=days_ago)
 
     if patient_dob and isinstance(patient_dob, date):
         # Service date must be at least 18 years after birth
         earliest_allowed = patient_dob + timedelta(days=365 * 18)
-        if candidate_date <= earliest_allowed:
-            candidate_date = earliest_allowed + timedelta(days=random.randint(30, 365))
+        if earliest_allowed >= today:
+            return today
+        # Choose a date strictly between earliest_allowed and today
+        max_days_back = min(365, max(1, (today - earliest_allowed).days))
+        days_ago = random.randint(1, max_days_back)
+        return today - timedelta(days=days_ago)
 
-    # Guard against future dates
-    if candidate_date > today:
-        candidate_date = today - timedelta(days=random.randint(1, 30))
-
-    return candidate_date
+    days_ago = random.randint(30, 365)
+    return today - timedelta(days=days_ago)
 
 
 def create_claims_and_details_for_patients(
@@ -124,6 +144,9 @@ def create_claims_and_details_for_patients(
     if not patients:
         return 0, 0
 
+    # Ensure identity sequences are synchronized before inserting
+    synchronize_claims_primary_key_sequences(database)
+
     sql_bulk_insert_claim = """
         INSERT INTO claims (
             external_id,
@@ -147,7 +170,7 @@ def create_claims_and_details_for_patients(
             statement_total_paid,
             patient_external_id
         ) VALUES %s
-        RETURNING id, date_of_service, total_fee, total_paid, total_insurance, total_network_discount, total_due;
+        RETURNING id, external_id;
     """
 
     sql_bulk_insert_claim_detail = """
@@ -170,8 +193,10 @@ def create_claims_and_details_for_patients(
     total_details_created = 0
     current_timestamp_utc = datetime.now(timezone.utc)
 
-    # 1. Prepare claim rows for each patient
+    # 1. Generate line item details first in memory, then derive claim totals from them
     claim_records_to_insert = []
+    pending_details_by_claim_ext_id: Dict[str, List[Dict[str, Any]]] = {}
+
     for patient in patients:
         patient_id = patient["id"]
         patient_external_id = patient.get("external_id")
@@ -180,6 +205,7 @@ def create_claims_and_details_for_patients(
         last_name = patient.get("last_name", "")
         patient_full_name = f"{first_name} {last_name}".strip()
         patient_dob = patient.get("dob")
+        doctor_roster = get_practice_doctor_roster(practice_id)
 
         # Determine number of claims: manual choice (1-3) or random (1-3)
         if claims_per_patient in (1, 2, 3):
@@ -190,19 +216,41 @@ def create_claims_and_details_for_patients(
         for _ in range(num_claims):
             claim_external_id = f"CLM-{uuid.uuid4().hex[:8].upper()}"
             date_of_service = generate_fake_date_of_service(patient_dob)
+
+            # Step A: Create procedure line item(s) FIRST
             fee, paid, insurance, discount, due = generate_claim_financials()
-            fake_provider_name = strategies.generate_fake_value("fake_provider_name")
+            procedure_description = random.choice(CPT_PROCEDURE_CATALOG)
+
+            line_items = [{
+                "description": procedure_description,
+                "date_of_service": date_of_service,
+                "fee": fee,
+                "paid": paid,
+                "insurance": insurance,
+                "discount": discount,
+                "due": due,
+            }]
+            pending_details_by_claim_ext_id[claim_external_id] = line_items
+
+            # Step B: Calculate claim totals by summing its line item(s)
+            claim_total_fee = sum(item["fee"] for item in line_items)
+            claim_total_paid = sum(item["paid"] for item in line_items)
+            claim_total_insurance = sum(item["insurance"] for item in line_items)
+            claim_total_discount = sum(item["discount"] for item in line_items)
+            claim_total_due = sum(item["due"] for item in line_items)
+
+            fake_provider_name = random.choice(doctor_roster) if doctor_roster else strategies.generate_fake_value("fake_provider_name")
 
             claim_records_to_insert.append((
                 claim_external_id,
                 patient_full_name,
                 date_of_service,
-                due,
-                fee,
-                paid,
+                claim_total_due,
+                claim_total_fee,
+                claim_total_paid,
                 Decimal("0.00"),  # total_manual_paid
-                discount,
-                insurance,
+                claim_total_discount,
+                claim_total_insurance,
                 Decimal("0.00"),  # total_resolved_amount
                 fake_provider_name,
                 None,             # location
@@ -222,7 +270,7 @@ def create_claims_and_details_for_patients(
     # 2. Batch insert claims in chunks and retrieve generated claim IDs
     cursor = database.conn.cursor(cursor_factory=RealDictCursor)
     try:
-        inserted_claims: List[Dict[str, Any]] = []
+        claim_id_map: Dict[str, int] = {}
 
         for i in range(0, len(claim_records_to_insert), batch_size):
             chunk = claim_records_to_insert[i : i + batch_size]
@@ -233,36 +281,29 @@ def create_claims_and_details_for_patients(
                 page_size=batch_size,
                 fetch=True,
             )
-            inserted_claims.extend(returned_rows)
+            for row in returned_rows:
+                claim_id_map[row["external_id"]] = row["id"]
 
-        total_claims_created = len(inserted_claims)
+        total_claims_created = len(claim_id_map)
 
-        # 3. For each returned claim, build the matching claim_details line item
+        # 3. Build claim_details records using the real claim IDs
         claim_detail_records_to_insert = []
-        for claim in inserted_claims:
-            claim_id = claim["id"]
-            date_of_service = claim["date_of_service"]
-            fee = claim["total_fee"]
-            paid = claim["total_paid"]
-            insurance = claim["total_insurance"]
-            discount = claim["total_network_discount"]
-            due = claim["total_due"]
-
-            description = random.choice(CPT_PROCEDURE_CATALOG)
-
-            claim_detail_records_to_insert.append((
-                claim_id,
-                description,
-                date_of_service,
-                fee,
-                paid,
-                insurance,
-                discount,
-                due,
-                True,  # is_latest
-                current_timestamp_utc,
-                current_timestamp_utc,
-            ))
+        for claim_ext_id, items in pending_details_by_claim_ext_id.items():
+            real_claim_id = claim_id_map[claim_ext_id]
+            for item in items:
+                claim_detail_records_to_insert.append((
+                    real_claim_id,
+                    item["description"],
+                    item["date_of_service"],
+                    item["fee"],
+                    item["paid"],
+                    item["insurance"],
+                    item["discount"],
+                    item["due"],
+                    True,  # is_latest
+                    current_timestamp_utc,
+                    current_timestamp_utc,
+                ))
 
         # 4. Batch insert claim details
         for i in range(0, len(claim_detail_records_to_insert), batch_size):
