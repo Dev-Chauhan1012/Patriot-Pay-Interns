@@ -33,4 +33,6 @@ scratch/
 
 # Data snapshots (Never push to remote)
 uatlive-snapshot/
-Patriot-Pay-Interns/migrate_parquet_to_postgres.py
+docker-compose.yml
+migrate_parquet_to_postgres.py
+anonymization_status.json
