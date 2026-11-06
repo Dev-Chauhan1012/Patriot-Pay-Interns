@@ -65,6 +65,23 @@ CONFIG = {
         "type": "free_text",
         "primary_key": "id",
         "text_columns": ["message"],
+        "date_shift_columns": [
+            "date_of_service",
+        ],
+        "link_table": "patient_timeline",
+        "link_fk": "patient_timeline_id",
+    },
+
+    # -------------------------------------------------------------------------
+    # 5. Timeline Event Table: other_timeline
+    # Links to patients via 'patient_timeline' (patient_timeline_id -> patient_timeline.id)
+    # -------------------------------------------------------------------------
+    "other_timeline": {
+        "type": "date_shift",
+        "primary_key": "id",
+        "date_shift_columns": [
+            "date_of_service",
+        ],
         "link_table": "patient_timeline",
         "link_fk": "patient_timeline_id",
     },

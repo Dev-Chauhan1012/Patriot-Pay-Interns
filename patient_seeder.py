@@ -86,12 +86,11 @@ def count_total_patients_in_database(database: Database) -> int:
 
 
 def count_existing_patients_by_practice(database: Database, practice_id: int) -> int:
-    """Query the total number of patients currently assigned to a given practice."""
-    count_result = database.fetch_all(
-        "SELECT COUNT(*) AS total_count FROM patients WHERE practice_id = %s;",
-        (practice_id,)
-    )
-    return count_result[0]["total_count"] if count_result else 0
+    """Query the total number of patients currently assigned to a given practice.
+    
+    Reuses fetch_existing_patient_counts_by_practices for a clean 1-line implementation (YAGNI/DRY).
+    """
+    return fetch_existing_patient_counts_by_practices(database, [practice_id]).get(practice_id, 0)
 
 
 def fetch_existing_patient_counts_by_practices(
