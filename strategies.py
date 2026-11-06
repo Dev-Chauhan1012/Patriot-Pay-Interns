@@ -9,16 +9,17 @@ Includes:
 - Recursive JSON tree sanitization for nested metadata and snapshot structures
 """
 
+from datetime import date, datetime, timedelta
 import hashlib
 import json
 import re
-from datetime import date, datetime, timedelta
+from typing import Any, Callable, Dict, List, Optional, Set, Tuple, Union
 from uuid import uuid4
 from faker import Faker
 
 fake = Faker()
 
-SENSITIVE_JSON_KEYS = {
+SENSITIVE_JSON_KEYS: Set[str] = {
     "full_name",
     "patient_name",
     "patient_full_name",
@@ -43,10 +44,10 @@ class UrlRegistry:
     nested JSON metadata, both places receive the exact same test URL replacement.
     """
 
-    def __init__(self):
-        self._cache = {}
+    def __init__(self) -> None:
+        self._cache: Dict[str, str] = {}
 
-    def get_or_create(self, original_url):
+    def get_or_create(self, original_url: Optional[str]) -> Optional[str]:
         """Return cached replacement or generate a new non-working test URL."""
         if not original_url or not isinstance(original_url, str):
             return None
@@ -63,12 +64,12 @@ class UrlRegistry:
         return self._cache[clean_url]
 
     @property
-    def mapping(self):
+    def mapping(self) -> Dict[str, str]:
         """Return the dictionary of {real_url: fake_url} for regex and JSON replacements."""
         return self._cache
 
 
-def stable_date_offset(patient_id):
+def stable_date_offset(patient_id: Union[int, str]) -> int:
     """Generate a consistent, backward-only date shift (in days) for a patient.
 
     What is an Offset?
@@ -90,7 +91,10 @@ def stable_date_offset(patient_id):
     return offset
 
 
-def shift_date(val, days):
+def shift_date(
+    val: Optional[Union[datetime, date, str]], 
+    days: int
+) -> Optional[Union[datetime, date, str]]:
     """Shift a date, datetime, or ISO string by a given number of days."""
     if val is None:
         return None
@@ -102,13 +106,15 @@ def shift_date(val, days):
         return val + timedelta(days=days)
 
     if isinstance(val, str):
-        parsed_date = date.fromisoformat(val)
+        # Extract YYYY-MM-DD cleanly even if string has timestamp or timezone (e.g. 2022-02-15 14:30:00)
+        clean_date_str = val.strip().split("T")[0].split(" ")[0]
+        parsed_date = date.fromisoformat(clean_date_str)
         return (parsed_date + timedelta(days=days)).isoformat()
 
     raise TypeError(f"Unsupported date type: {type(val).__name__}")
 
 
-_RULES = {
+_RULES: Dict[str, Callable[[], str]] = {
     "fake_first_name": fake.first_name,
     "fake_last_name": fake.last_name,
     "fake_phone": lambda: fake.numerify(text="20255501##"),
@@ -124,7 +130,7 @@ _RULES = {
 }
 
 
-def generate_fake_value(rule_name):
+def generate_fake_value(rule_name: str) -> str:
     """Generate a format-valid fake string replacement based on rule name."""
     generator = _RULES.get(rule_name)
     if not generator:
@@ -132,7 +138,11 @@ def generate_fake_value(rule_name):
     return generator()
 
 
-def generate_different_value(rule_name, original, max_attempts=100):
+def generate_different_value(
+    rule_name: str, 
+    original: Optional[str], 
+    max_attempts: int = 100
+) -> str:
     """Generate a fake value guaranteed not to match the real source value.
 
     Retries up to max_attempts to ensure no sensitive PHI accidentally persists.
@@ -146,10 +156,18 @@ def generate_different_value(rule_name, original, max_attempts=100):
     )
 
 
-_REGEX_CACHE = {}
+MAX_REGEX_CACHE_SIZE: int = 1000
+_REGEX_CACHE: Dict[Tuple[int, int], Tuple[Optional[re.Pattern], Dict[str, str]]] = {}
 
 
-def _get_compiled_replacer(replacement_map):
+def clear_regex_cache() -> None:
+    """Clear the compiled regex cache to reclaim memory."""
+    _REGEX_CACHE.clear()
+
+
+def _get_compiled_replacer(
+    replacement_map: Dict[str, str]
+) -> Tuple[Optional[re.Pattern], Dict[str, str]]:
     """Return pre-compiled regex pattern and lowercase map, cached by map identity."""
     cache_key = (id(replacement_map), len(replacement_map))
     if cache_key in _REGEX_CACHE:
@@ -169,11 +187,18 @@ def _get_compiled_replacer(replacement_map):
     pattern = re.compile(pattern_str, re.IGNORECASE)
     lower_map = {k.lower(): v for k, v in replacement_map.items()}
 
+    # Prevent unbounded memory growth: evict the oldest cached regex if limit reached
+    if len(_REGEX_CACHE) >= MAX_REGEX_CACHE_SIZE:
+        _REGEX_CACHE.pop(next(iter(_REGEX_CACHE)), None)
+
     _REGEX_CACHE[cache_key] = (pattern, lower_map)
     return pattern, lower_map
 
 
-def replace_names_in_text(text, replacement_map):
+def replace_names_in_text(
+    text: Optional[str], 
+    replacement_map: Dict[str, str]
+) -> Optional[str]:
     """Replace patient names inside free-text using word-boundary regex (\b).
 
     Guarantees:
@@ -189,14 +214,14 @@ def replace_names_in_text(text, replacement_map):
     if not pattern:
         return text
 
-    def _replacer(match):
+    def _replacer(match: re.Match) -> str:
         matched_text = match.group(0)
         return lower_map.get(matched_text.lower(), matched_text)
 
     return pattern.sub(_replacer, text)
 
 
-def sanitize_json(value, replacements):
+def sanitize_json(value: Any, replacements: Dict[str, str]) -> Any:
     """Recursively traverse arbitrary JSON values or strings.
 
     Replaces patient names/emails/urls under sensitive keys, and redacts unmapped
@@ -208,7 +233,7 @@ def sanitize_json(value, replacements):
     if isinstance(value, str):
         try:
             parsed = json.loads(value)
-            #converts JSON string -> Dictionary!
+            # converts JSON string -> Dictionary!
             sanitized = sanitize_json(parsed, replacements)
             return json.dumps(sanitized)
         except (json.JSONDecodeError, TypeError):
@@ -219,7 +244,7 @@ def sanitize_json(value, replacements):
         return [sanitize_json(item, replacements) for item in value]
 
     if isinstance(value, dict):
-        result = {}
+        result: Dict[str, Any] = {}
         for key, item in value.items():
             normalized_key = str(key).lower()
             if normalized_key in SENSITIVE_JSON_KEYS:

@@ -11,11 +11,12 @@ Provides:
 
 import os
 from pathlib import Path
+from typing import Any, Dict, List, Optional, Sequence, Union
 import psycopg2
 from psycopg2.extras import RealDictCursor, execute_batch, execute_values
 
 
-def _load_env_file():
+def _load_env_file() -> None:
     env_path = Path(__file__).resolve().parent / ".env"
     if env_path.exists():
         with env_path.open(encoding="utf-8") as f:
@@ -35,9 +36,9 @@ _load_env_file()
 class Database:
     """Simple wrapper around psycopg2."""
 
-    def __init__(self, connection_url=None):
+    def __init__(self, connection_url: Optional[str] = None) -> None:
         if connection_url:
-            self.connection_url = connection_url
+            self.connection_url: str = connection_url
         elif os.environ.get("DATABASE_URL"):
             self.connection_url = os.environ["DATABASE_URL"]
         else:
@@ -52,9 +53,9 @@ class Database:
             )
 
         self.conn = psycopg2.connect(self.connection_url)
-        self.schema = "public"
+        self.schema: str = "public"
 
-    def execute(self, sql, params=None):
+    def execute(self, sql: str, params: Optional[Union[Sequence[Any], Dict[str, Any]]] = None) -> None:
         """Run a single SQL statement (e.g. an SQL JOIN update)."""
         cursor = self.conn.cursor()
         try:
@@ -62,7 +63,12 @@ class Database:
         finally:
             cursor.close()
 
-    def execute_many(self, sql, param_list, page_size=500):
+    def execute_many(
+        self, 
+        sql: str, 
+        param_list: Sequence[Sequence[Any]], 
+        page_size: int = 500
+    ) -> None:
         """Run bulk SQL updates batched across the network in efficient multi-statement pages."""
         if not param_list:
             return
@@ -72,27 +78,38 @@ class Database:
         finally:
             cursor.close()
 
-    def execute_values(self, sql, param_list, page_size=1000):
+    def execute_values(
+        self, 
+        sql: str, 
+        param_list: Sequence[Sequence[Any]], 
+        page_size: int = 1000,
+        fetch: bool = False
+    ) -> Any:
         """Run a query using inline (VALUES %s) without creating temporary tables."""
         if not param_list:
-            return
-        cursor = self.conn.cursor()
+            return [] if fetch else None
+        cursor = self.conn.cursor(cursor_factory=RealDictCursor if fetch else None)
         try:
-            execute_values(cursor, sql, param_list, page_size=page_size)
+            results = execute_values(cursor, sql, param_list, page_size=page_size, fetch=fetch)
+            return results if fetch else None
         finally:
             cursor.close()
 
-    def commit(self):
+    def commit(self) -> None:
         """Commit the active transaction to persist all changes permanently."""
         if self.conn and not self.conn.closed:
             self.conn.commit()
 
-    def rollback(self):
+    def rollback(self) -> None:
         """Rollback the active transaction, reverting all uncommitted changes cleanly."""
         if self.conn and not self.conn.closed:
             self.conn.rollback()
 
-    def fetch_all(self, sql, params=None):
+    def fetch_all(
+        self, 
+        sql: str, 
+        params: Optional[Union[Sequence[Any], Dict[str, Any]]] = None
+    ) -> List[Dict[str, Any]]:
         """Run a SELECT query and return rows as regular Python dictionaries."""
         cursor = self.conn.cursor(cursor_factory=RealDictCursor)
         try:
@@ -101,7 +118,7 @@ class Database:
         finally:
             cursor.close()
 
-    def close(self):
+    def close(self) -> None:
         """Close database connection."""
         if self.conn and not self.conn.closed:
             self.conn.close()

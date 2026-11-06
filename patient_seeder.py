@@ -18,17 +18,16 @@ from typing import Any, Dict, List, Optional, Tuple
 import uuid
 
 from psycopg2.extras import RealDictCursor, execute_values
-
+import claims_seeder
 from db import Database
 import strategies
-import claims_seeder
 
 CELL_LINE_TYPE_CHOICES = ["FAKE", "LANDLINE", "CELLPHONE", "TOLL_FREE"]
 DEFAULT_PAPER_VERIFICATION_STATUS = "verification_pending"
 DEFAULT_ARN_COUNT = 0
 
 
-def ensure_practice_exists(database: Database, practice_id: int) -> dict:
+def ensure_practice_exists(database: Database, practice_id: int) -> Dict[str, Any]:
     """Validate that the target practice exists in the practices table.
     
     If the practice is not found, displays all available practices and exits cleanly.
@@ -55,21 +54,22 @@ def fetch_all_registered_practices(database: Database) -> list[dict]:
     return database.fetch_all("SELECT id, name FROM practices ORDER BY id;")
 
 
-def synchronize_patient_primary_key_sequence(database: Database):
+def synchronize_patient_primary_key_sequence(database: Database) -> None:
     """Synchronize the PostgreSQL auto-increment sequence with the highest current patient ID.
     
     Guarantees that new synthetic patient inserts will never collide with existing primary keys.
     """
-    database.execute("""
+    database.execute(f"""
         SELECT setval(
-            'public.patients_id_seq',
-            COALESCE((SELECT MAX(id) FROM patients), 1),
-            (SELECT MAX(id) IS NOT NULL FROM patients)
+            COALESCE(pg_get_serial_sequence('{database.schema}.patients', 'id'), '{database.schema}.patients_id_seq'),
+            COALESCE((SELECT MAX(id) FROM {database.schema}.patients), 1),
+            (SELECT MAX(id) IS NOT NULL FROM {database.schema}.patients)
         );
     """)
+    claims_seeder.synchronize_claims_primary_key_sequences(database)
 
 
-def fetch_available_communication_approach_ids(database: Database) -> list:
+def fetch_available_communication_approach_ids(database: Database) -> List[Optional[int]]:
     """Retrieve all valid communication approach IDs from the database to prevent foreign key errors."""
     approach_rows = database.fetch_all(
         "SELECT id FROM communication_approaches ORDER BY id;"
@@ -134,9 +134,9 @@ def generate_and_insert_synthetic_patients(
     database: Database,
     practice_id: int,
     missing_patient_count: int,
-    available_communication_approach_ids: list = None,
+    available_communication_approach_ids: Optional[list] = None,
     batch_size: int = 1000,
-    generate_claims: bool = True,
+    claims_per_patient: Optional[int] = None,
 ) -> Tuple[int, int, int]:
     """Generate and batch-insert synthetic patients, along with realistic claims and line items.
     
@@ -146,7 +146,7 @@ def generate_and_insert_synthetic_patients(
         missing_patient_count: The exact number of patients to generate and insert.
         available_communication_approach_ids: Optional approach IDs (retained for backward compatibility).
         batch_size: Number of records to generate and insert per batch.
-        generate_claims: Whether to generate realistic claims and claim_details for the new patients.
+        claims_per_patient: Number of claims to create per patient (1, 2, 3), or None for random 1-3.
         
     Returns:
         Tuple[int, int, int]: (patients_created, claims_created, details_created).
@@ -182,6 +182,8 @@ def generate_and_insert_synthetic_patients(
     """
 
     total_patients_created = 0
+    total_claims_created = 0
+    total_details_created = 0
     current_timestamp_utc = datetime.now(timezone.utc)
     inserted_patient_records: List[Dict[str, Any]] = []
 
@@ -229,7 +231,11 @@ def generate_and_insert_synthetic_patients(
                     paper_verification_status,
                     current_timestamp_utc,
                     current_timestamp_utc,
-                    None,  # communication_approach_id set to NULL
+                    (
+                        random.choice(available_communication_approach_ids)
+                        if available_communication_approach_ids and available_communication_approach_ids[0] is not None
+                        else None
+                    ),
                     practice_id,
                     "en",
                     None,  # payment_portal_token set to NULL
@@ -252,11 +258,13 @@ def generate_and_insert_synthetic_patients(
     total_details_created = 0
 
     # Generate synchronized claims and procedure line items for all newly created patients
-    if generate_claims and inserted_patient_records:
+    if inserted_patient_records:
         total_claims_created, total_details_created = claims_seeder.create_claims_and_details_for_patients(
             database=database,
             patients=inserted_patient_records,
+            claims_per_patient=claims_per_patient,
             batch_size=batch_size,
         )
+
 
     return total_patients_created, total_claims_created, total_details_created

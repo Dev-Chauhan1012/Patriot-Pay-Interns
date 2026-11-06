@@ -1,5 +1,5 @@
 {
-  "database": "uatlive-snapshot",
+  "database": "uatlive_local_copy",
   "is_anonymized": true,
-  "anonymized_at": "2026-11-04 10:31:17 UTC"
+  "anonymized_at": "2026-11-06 07:34:51 UTC"
 }
