@@ -15,6 +15,7 @@ Includes core performance benchmarks:
 from datetime import datetime, timezone
 import json
 import os
+import re
 import sys
 from typing import Any, Dict, List, Optional, Tuple, Union
 
@@ -488,20 +489,21 @@ class AnonymizerRunner:
             self.db.execute_values(sql_update_cd, cd_updates, page_size=1000)
 
         # =====================================================================
-        # B. TABLE: reminders_timeline | FIELD: message
+        # B. TABLE: reminders_timeline | FIELDS: message, date_of_service
         # =====================================================================
-        # Fetch reminder messages and join patient_timeline to identify each patient.
+        # Fetch reminder messages & date_of_service array, joining patient_timeline to identify each patient.
         sql_fetch_reminders = f"""
-            SELECT r.id, r.message, pt.patient_id
+            SELECT r.id, r.message, r.date_of_service as dos_array, pt.patient_id
             FROM {self.schema}.reminders_timeline r
             LEFT JOIN {self.schema}.patient_timeline pt ON r.patient_timeline_id = pt.id
-            WHERE r.message IS NOT NULL
+            WHERE r.message IS NOT NULL OR r.date_of_service IS NOT NULL
         """
         reminder_rows = self.db.fetch_all(sql_fetch_reminders)
 
         reminder_updates = []
         for row in reminder_rows:
             p_id = row.get("patient_id")
+            offset = self.patient_offsets.get(p_id)
 
             # Look up this patient's personal dictionary; if unlinked, fall back to global names
             if p_id:
@@ -509,19 +511,58 @@ class AnonymizerRunner:
             else:
                 p_map = self.global_name_map
 
-            cleaned_msg = strategies.replace_names_in_text(row["message"], p_map)
-            if cleaned_msg != row["message"]:
-                reminder_updates.append((cleaned_msg, row["id"]))
+            raw_msg = row.get("message")
+            cleaned_msg = strategies.replace_names_in_text(raw_msg, p_map) if raw_msg else None
 
-        # Bulk update reminders_timeline in PostgreSQL in one single batch using execute_values
+            # Shift date_of_service array to synchronize with claims and payment_timeline
+            dos_array = row.get("dos_array")
+            final_dos_array = dos_array
+            if isinstance(dos_array, list) and offset:
+                final_dos_array = [strategies.shift_date(d, offset) for d in dos_array]
+
+                # Synchronize date of service in the SMS message text as well (e.g. MM-DD-YYYY or YYYY-MM-DD)
+                if cleaned_msg:
+                    for orig_d, shifted_d in zip(dos_array, final_dos_array):
+                        if hasattr(orig_d, "strftime") and hasattr(shifted_d, "strftime"):
+                            # Replace MM-DD-YYYY
+                            orig_str_dash = orig_d.strftime("%m-%d-%Y")
+                            shifted_str_dash = shifted_d.strftime("%m-%d-%Y")
+                            if orig_str_dash in cleaned_msg:
+                                cleaned_msg = cleaned_msg.replace(orig_str_dash, shifted_str_dash)
+
+                            # Replace MM/DD/YYYY
+                            orig_str_slash = orig_d.strftime("%m/%d/%Y")
+                            shifted_str_slash = shifted_d.strftime("%m/%d/%Y")
+                            if orig_str_slash in cleaned_msg:
+                                cleaned_msg = cleaned_msg.replace(orig_str_slash, shifted_str_slash)
+
+                            # Replace YYYY-MM-DD
+                            orig_iso = orig_d.isoformat()
+                            shifted_iso = shifted_d.isoformat()
+                            if orig_iso in cleaned_msg:
+                                cleaned_msg = cleaned_msg.replace(orig_iso, shifted_iso)
+
+            # Anonymize any payment/invoice URLs inside the reminder message
+            if cleaned_msg:
+                url_matches = re.findall(r"https?://[^\s]+", cleaned_msg)
+                for u in url_matches:
+                    clean_u = u.rstrip(".,;)\n")
+                    fake_u = self.url_registry.get_or_create(clean_u)
+                    if fake_u:
+                        cleaned_msg = cleaned_msg.replace(clean_u, fake_u)
+
+            if cleaned_msg != raw_msg or final_dos_array != dos_array:
+                reminder_updates.append((cleaned_msg, final_dos_array, row["id"]))
+
+        # Bulk update reminders_timeline in PostgreSQL in one single batch using execute_many
         if reminder_updates:
             sql_update_reminders = f"""
-                UPDATE {self.schema}.reminders_timeline r
-                SET message = t.message
-                FROM (VALUES %s) AS t(message, id)
-                WHERE r.id = t.id;
+                UPDATE {self.schema}.reminders_timeline
+                SET message = %s,
+                    date_of_service = %s
+                WHERE id = %s
             """
-            self.db.execute_values(sql_update_reminders, reminder_updates, page_size=1000)
+            self.db.execute_many(sql_update_reminders, reminder_updates)
 
         # Free compiled regex patterns from memory after Step 3 completes
         strategies.clear_regex_cache()

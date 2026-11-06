@@ -65,6 +65,9 @@ CONFIG = {
         "type": "free_text",
         "primary_key": "id",
         "text_columns": ["message"],
+        "date_shift_columns": [
+            "date_of_service",
+        ],
         "link_table": "patient_timeline",
         "link_fk": "patient_timeline_id",
     },
