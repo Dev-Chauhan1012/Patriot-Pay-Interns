@@ -351,8 +351,15 @@ python -m venv .venv
       <td><strong>Mode 3 (Combined: Anon + Scale)</strong></td>
       <td>Full Anon + 50k patients</td>
       <td>18.0 sec (local)</td>
-      <td><strong>3 to 4 min</strong> (cloud RDS)</td>
+      <td><strong>1.5 to 2.5 min</strong> (cloud)</td>
       <td>85 MB</td>
+    </tr>
+    <tr>
+      <td><strong>Mode 3 Worst-Case (Enterprise)</strong></td>
+      <td>100k patients + 300k claims (700k+ rows)</td>
+      <td><strong>221.09 sec (3m 41s)</strong></td>
+      <td><strong>3 to 4 min</strong> (cloud RDS)</td>
+      <td>1,040 MB</td>
     </tr>
   </tbody>
 </table>

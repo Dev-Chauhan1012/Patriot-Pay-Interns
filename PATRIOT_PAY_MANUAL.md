@@ -435,7 +435,8 @@ The following benchmarks were conducted on a standard cloud developer instance (
 | **Mode 2: Scale Practice** | +10,000 patients (+10,000 claims) | 2.1 seconds | **4.5 seconds** | 45 MB |
 | **Mode 2: Scale Practice** | +10,000 patients (+30,000 claims, `-c 3`) | 3.8 seconds | **7.5 seconds** (local) / **1.5 min** (cloud) | 58 MB |
 | **Mode 2: Scale All (10 practices)** | +50,000 patients (+100,000 claims) | 14 seconds | **25 sec** (local) / **3 to 4 min** (worst-case cloud RDS) | 72 MB |
-| **Mode 3: Combined** | Full Anonymize + Scale 10 practices | 18 seconds | **35 sec** (local) / **3 to 4 min** (worst-case cloud RDS) | 85 MB |
+| **Mode 3: Combined (Standard)** | Medium DB (10 practices, 10k patients) | 18 seconds | **35 sec** (local) / **1.5 min** (cloud RDS) | 85 MB |
+| **Mode 3: Combined (Worst-Case)** | 100k patients + 300k claims (700k+ rows) | ~3.5 minutes | **221.09 seconds (3 min 41 sec)** | 1,040 MB (~1 GB) |
 | **Status Inspection (`--status`)** | Any size database | 0.02 seconds | **0.08 seconds** | 22 MB |
 
 ### Why the Engine is Up to 10x Faster
@@ -451,7 +452,7 @@ The following benchmarks were conducted on a standard cloud developer instance (
 
 ### Memory Consumption Profile
 - The engine uses **chunked streaming cursors** and **`execute_values` page sizes** (default 1,000 rows).
-- Peak memory consumption never exceeds **100 MB**, even when processing tables with hundreds of thousands of rows.
+- Peak memory consumption stays under **100 MB** for standard databases (up to 50k rows), and reaches **~1,040 MB (~1.04 GB)** during extreme enterprise runs processing over **700,000 total records** (100,000 patients, 300,000 claims, 300,000 procedure notes, and timeline events).
 
 ---
 
