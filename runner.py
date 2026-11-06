@@ -162,13 +162,17 @@ class AnonymizerRunner:
         target_patient_count: int, 
         batch_size: int = 1000, 
         is_dry_run: bool = False,
-        claims_per_patient: Optional[int] = None,
+        claims_per_patient: int = 1,
     ) -> Tuple[int, int, int, int, int]:
         """Scale a specific practice to target_patient_count by inserting synthetic patients, claims, and claim details."""
         if target_patient_count < 0:
             raise ValueError(f"Target patient count cannot be negative, got {target_patient_count}.")
         if target_patient_count > 10000:
             raise ValueError(f"Target patient count cannot exceed 10,000 per practice, got {target_patient_count:,}.")
+        if claims_per_patient not in (1, 2, 3):
+            raise ValueError(
+                f"claims_per_patient must strictly be 1, 2, or 3 (got {claims_per_patient}). Cannot be null or random."
+            )
 
         patient_seeder.ensure_practice_exists(self.db, practice_id)
         patient_seeder.synchronize_patient_primary_key_sequence(self.db)
@@ -209,7 +213,7 @@ class AnonymizerRunner:
         practice_targets: list[dict],
         batch_size: int = 1000,
         is_dry_run: bool = False,
-        claims_per_patient: Optional[int] = None,
+        claims_per_patient: int = 1,
     ) -> list[dict]:
         """Scale multiple practices to their target patient counts in a single workflow.
         
@@ -222,12 +226,16 @@ class AnonymizerRunner:
                 - 'missing_count': Number of synthetic patients needed
             batch_size: Batch size for inserting synthetic records.
             is_dry_run: If True, skips actual inserts for simulation.
-            claims_per_patient: Number of claims to create per patient (1, 2, 3), or None for random 1-3.
+            claims_per_patient: Number of claims to create per patient (strictly 1, 2, or 3).
             
         Returns:
             list[dict]: Execution summary per practice with initial, added, and final counts,
                         as well as claims and procedure details counts.
         """
+        if claims_per_patient not in (1, 2, 3):
+            raise ValueError(
+                f"claims_per_patient must strictly be 1, 2, or 3 (got {claims_per_patient}). Cannot be null or random."
+            )
         # Synchronize primary key sequence once upfront for all practices
         patient_seeder.synchronize_patient_primary_key_sequence(self.db)
         available_approach_ids = patient_seeder.fetch_available_communication_approach_ids(self.db)
@@ -640,39 +648,7 @@ class AnonymizerRunner:
         # A. TABLE: payment_timeline | FIELDS: payment_invoice_url, claims_snapshot, date_of_service
         # =====================================================================
 
-        # Step A1: Fetch all already-anonymized claims from the claims table (from Step 2)
-        # We need:
-        #   - id: to find the matching claim
-        #   - external_id: the new fake claim external ID (e.g. CLM-XXXXXXXXXX)
-        #   - patient_full_name: the new fake patient name
-        #   - patient_external_id: the new fake patient external ID (e.g. EXT-XXXXXXXXXX)
-        #   - date_of_service: the shifted visit date
-        sql_fetch_parent_claims = f"""
-            SELECT id, external_id, patient_full_name, patient_external_id, date_of_service
-            FROM {self.schema}.claims
-        """
-        # Execute query to get all claims
-        parent_claims = self.db.fetch_all(sql_fetch_parent_claims)
-
-        # Build an instant lookup dictionary: {claim_id: claim_row}
-        parent_claims_by_id = {
-            claim["id"]: {
-                "external_id": claim["external_id"],
-                "patient_full_name": claim["patient_full_name"],
-                "patient_external_id": claim.get("patient_external_id"),
-                "date_of_service": claim["date_of_service"],
-                "dos_str": (
-                    claim["date_of_service"].isoformat()
-                    if hasattr(claim["date_of_service"], "isoformat")
-                    else str(claim["date_of_service"])
-                )
-                if claim.get("date_of_service")
-                else None,
-            }
-            for claim in parent_claims
-        }
-
-        # Step A2: Fetch all rows from payment_timeline that need anonymization,
+        # Step A1: Fetch all rows from payment_timeline that need anonymization,
         # joining patient_timeline and patients to get patient_id and fallback target_name
         sql_fetch_payment_timeline = f"""
             SELECT pt.id, pt.payment_id, pt.payment_invoice_url, pt.claims_snapshot, pt.date_of_service as dos_array,
@@ -685,6 +661,44 @@ class AnonymizerRunner:
                OR pt.date_of_service IS NOT NULL;
         """
         timeline_rows = self.db.fetch_all(sql_fetch_payment_timeline)
+
+        # Step A2: Collect only the specific claim IDs referenced in payment_timeline records
+        # This eliminates the massive bottleneck of downloading hundreds of thousands of unrelated claims!
+        referenced_claim_ids = set()
+        for row in timeline_rows:
+            raw_snap = row.get("claims_snapshot")
+            if raw_snap:
+                snap_items = raw_snap if isinstance(raw_snap, list) else [raw_snap]
+                for it in snap_items:
+                    if isinstance(it, dict) and it.get("id"):
+                        try:
+                            referenced_claim_ids.add(int(it["id"]))
+                        except (ValueError, TypeError):
+                            pass
+
+        # Step A3: Fetch ONLY the referenced claims by primary key index (takes < 0.01s instead of 26s)
+        parent_claims_by_id = {}
+        if referenced_claim_ids:
+            sql_fetch_parent_claims = f"""
+                SELECT id, external_id, patient_full_name, patient_external_id, date_of_service
+                FROM {self.schema}.claims
+                WHERE id = ANY(%s)
+            """
+            parent_claims = self.db.fetch_all(sql_fetch_parent_claims, (list(referenced_claim_ids),))
+            for claim in parent_claims:
+                parent_claims_by_id[claim["id"]] = {
+                    "external_id": claim["external_id"],
+                    "patient_full_name": claim["patient_full_name"],
+                    "patient_external_id": claim.get("patient_external_id"),
+                    "date_of_service": claim["date_of_service"],
+                    "dos_str": (
+                        claim["date_of_service"].isoformat()
+                        if hasattr(claim["date_of_service"], "isoformat")
+                        else str(claim["date_of_service"])
+                    )
+                    if claim.get("date_of_service")
+                    else None,
+                }
 
         # Dictionary to store {payment_id: [shifted_dates]} so payments.metadata can copy them directly!
         service_dates_by_payment_id = {}
@@ -827,4 +841,4 @@ class AnonymizerRunner:
 
 
 if __name__ == "__main__":
-    print("AnonymizerRunner service engine. To launch the interactive workflow, run: python cli.py")
+    print("AnonymizerRunner service engine. To launch the CLI workflow, run: python cli.py")

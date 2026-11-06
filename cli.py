@@ -36,6 +36,10 @@ def parse_arguments() -> argparse.Namespace:
         description="Enterprise Database Anonymizer and Practice Patient Scaler (CLI-Only / Non-Interactive).",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
+Execution Policy:
+  By default, all operations run in a safe DRY RUN mode (automatic rollback, zero DB writes).
+  To apply and persist changes permanently to the database, provide the '--apply' flag.
+
 Examples:
   # 1. Display this help documentation:
   python cli.py help
@@ -44,23 +48,23 @@ Examples:
   # 2. Read-only inspection (status & practice patient counts):
   python cli.py --status
 
-  # 3. Mode 1: Anonymize existing database only:
+  # 3. Mode 1: Anonymize existing database (Safe Dry Run by default):
   python cli.py --mode 1
 
-  # 4. Mode 2: Scale all practices to 10,000 patients with 3 claims each:
+  # 4. Mode 1: Anonymize and APPLY changes permanently to the database:
+  python cli.py --mode 1 --apply
+
+  # 5. Mode 2: Scale all practices to 10,000 patients with 3 claims (Dry Run by default):
   python cli.py --mode 2 --practice-id all --target-count 10000 --claims-per-patient 3
 
-  # 5. Mode 2: Scale specific practices (e.g. practices 1, 3, 5) with 2 claims each:
-  python cli.py --mode 2 --practice-id 1,3,5 --target-count 5000 --claims-per-patient 2
+  # 6. Mode 2: Scale specific practices and APPLY changes permanently:
+  python cli.py --mode 2 --practice-id 1,3,5 --target-count 5000 --claims-per-patient 2 --apply
 
-  # 6. Mode 3: Anonymize existing data + Scale all practices in a single atomic transaction:
-  python cli.py --mode 3 --practice-id all --target-count 10000 --claims-per-patient 3
+  # 7. Mode 3: Atomic Anonymize + Scale and APPLY changes permanently:
+  python cli.py --mode 3 --practice-id all --target-count 10000 --claims-per-patient 3 --apply
 
-  # 7. Mode 4: Force re-anonymize data even if previously anonymized:
-  python cli.py --mode 4
-
-  # 8. Simulation / Dry Run (verify throughput and calculations without saving):
-  python cli.py --mode 2 --practice-id 1 --target-count 500 --dry-run
+  # 8. Mode 4: Force re-anonymize data and APPLY changes permanently:
+  python cli.py --mode 4 --apply
         """,
     )
     parser.add_argument(
@@ -89,9 +93,10 @@ Examples:
     parser.add_argument(
         "--claims-per-patient",
         "-c",
-        type=str,
-        default="1",
-        help="Number of claims per synthetic patient: '1', '2', '3', or 'random' (1 to 3 claims). Default: '1'.",
+        type=int,
+        choices=[1, 2, 3],
+        default=1,
+        help="Number of claims per synthetic patient: strictly 1, 2, or 3 (Default: 1). Cannot be null or random.",
     )
     parser.add_argument(
         "--batch-size",
@@ -106,9 +111,19 @@ Examples:
         help="Display live database connection info, registered practices, patient counts, and exit (read-only).",
     )
     parser.add_argument(
+        "--apply",
+        "--commit",
+        action="store_true",
+        dest="apply",
+        default=False,
+        help="Permanently write and commit changes to the database. (If omitted, CLI runs in safe DRY RUN mode by default).",
+    )
+    parser.add_argument(
         "--dry-run",
         action="store_true",
-        help="Simulate the workflow and rollback changes at the end (zero modifications saved).",
+        dest="dry_run",
+        default=False,
+        help="Simulate the workflow and rollback changes at the end (enabled by default for safety).",
     )
     parser.add_argument(
         "--force-anonymize",
@@ -117,12 +132,6 @@ Examples:
         dest="force_anonymize",
         action="store_true",
         help="Force re-anonymization even if database is already marked anonymized.",
-    )
-    parser.add_argument(
-        "--yes", "-y",
-        action="store_true",
-        default=True,
-        help="Auto-confirm execution without interactive prompts (enabled by default).",
     )
     if len(sys.argv) == 1:
         parser.print_help()
@@ -174,16 +183,17 @@ def display_status_report(runner: "AnonymizerRunner") -> None:
     print("==================================================\n")
 
 
-def parse_claims_per_patient(raw_value: Optional[str]) -> Optional[int]:
-    """Parse claims per patient count: 1, 2, 3, or None (for random 1-3)."""
+def parse_claims_per_patient(raw_value: Any) -> int:
+    """Parse claims per patient count: strictly 1, 2, or 3 (cannot be null or random)."""
     if raw_value is None:
         return 1
-    clean_val = str(raw_value).strip().lower()
-    if clean_val in ("random", "none", "0"):
-        return None
-    if clean_val in ("1", "2", "3"):
-        return int(clean_val)
-    raise ValueError(f"Invalid --claims-per-patient '{raw_value}'. Allowed values: 1, 2, 3, or 'random'.")
+    try:
+        val = int(raw_value)
+        if val in (1, 2, 3):
+            return val
+    except (ValueError, TypeError):
+        pass
+    raise ValueError(f"Invalid --claims-per-patient '{raw_value}'. Must strictly be 1, 2, or 3 (cannot be null or random).")
 
 
 def parse_practice_input(
@@ -266,11 +276,20 @@ def display_confirmation_banner(
     total_db_patients: Optional[int] = None,
     anonymized_status: Optional[str] = None,
     claims_per_patient: Optional[int] = None,
+    is_dry_run: bool = True,
 ) -> None:
     """Display the pre-execution confirmation summary table."""
     print("\n==================================================")
     print(" CONFIGURATION SUMMARY")
     print("==================================================")
+    exec_mode = (
+        "DRY RUN (Default Simulation - Zero changes saved)"
+        if is_dry_run
+        else "LIVE APPLY (--apply active - Changes will be permanently saved)"
+    )
+    print(f" Execution Mode    : {exec_mode}")
+    if is_dry_run:
+        print(" Action Notice     : Pass '--apply' to persist modifications permanently to PostgreSQL.")
     if mode == 1:
         print(" Mode              : 1. Anonymize data only")
         if total_db_patients is not None:
@@ -304,8 +323,7 @@ def display_confirmation_banner(
                 print(" -------------------------------------------------")
                 print(f" Total Patients to Seed: {total_to_seed}")
 
-        claims_label = f"{claims_per_patient}" if claims_per_patient is not None else "Random (1 to 3)"
-        print(f" Claims per Patient: {claims_label}")
+        print(f" Claims per Patient: {claims_per_patient}")
         print(" Details per Claim : 1")
     elif mode == 4:
         print(" Mode              : 4. Force re-anonymize data")
@@ -368,6 +386,9 @@ def main() -> None:
 
     args = parse_arguments()
 
+    # Determine execution policy: DRY RUN by default unless --apply is explicitly passed
+    is_dry_run = not args.apply or args.dry_run
+
     # Step 1: Connect to DB
     runner = AnonymizerRunner()
 
@@ -428,6 +449,7 @@ def main() -> None:
             mode=mode,
             total_db_patients=total_db_patients,
             anonymized_status=anon_label,
+            is_dry_run=is_dry_run,
         )
 
     elif mode in (2, 3):
@@ -501,6 +523,7 @@ def main() -> None:
             practice_targets=practice_targets,
             anonymized_status=mode_anon_status,
             claims_per_patient=claims_per_patient,
+            is_dry_run=is_dry_run,
         )
 
     elif mode == 4:
@@ -511,6 +534,7 @@ def main() -> None:
             mode=mode,
             total_db_patients=total_db_patients,
             anonymized_status="FORCE RE-ANONYMIZE",
+            is_dry_run=is_dry_run,
         )
 
     # Step 4: Execution (Strictly non-interactive, zero input())
@@ -534,19 +558,20 @@ def main() -> None:
                 scaling_results = runner.scale_multiple_practices_patient_volume(
                     practice_targets=practice_targets,
                     batch_size=args.batch_size,
-                    is_dry_run=args.dry_run,
+                    is_dry_run=is_dry_run,
                     claims_per_patient=claims_per_patient,
                 )
 
         # Finalize Transaction
-        if args.dry_run:
+        if is_dry_run:
             runner.db.rollback()
             print("\n[DRY RUN] All changes rolled back cleanly. Zero modifications saved.")
+            print("💡 Tip: Running in safe DRY RUN mode by default. Re-run with '--apply' to permanently save changes to PostgreSQL.")
         else:
             runner.db.commit()
             if mode in (1, 3, 4):
                 runner.mark_as_anonymized()
-            print("\nDatabase transaction committed successfully.")
+            print("\n[SUCCESS - LIVE APPLY] Database transaction committed successfully. All changes saved permanently.")
 
         main_duration = perf_counter() - main_start
         total_duration = perf_counter() - total_start
