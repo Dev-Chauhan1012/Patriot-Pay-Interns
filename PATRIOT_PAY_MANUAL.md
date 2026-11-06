@@ -433,9 +433,9 @@ The following benchmarks were conducted on a standard cloud developer instance (
 | **Mode 1: Anonymize** | 100,000 patients (~300,000 claims) | 28 seconds | **55 seconds** | 82 MB |
 | **Mode 2: Scale Practice** | +1,000 patients (+1,000 claims) | 0.35 seconds | **0.8 seconds** | 38 MB |
 | **Mode 2: Scale Practice** | +10,000 patients (+10,000 claims) | 2.1 seconds | **4.5 seconds** | 45 MB |
-| **Mode 2: Scale Practice** | +10,000 patients (+30,000 claims, `-c 3`) | 3.8 seconds | **7.5 seconds** | 58 MB |
-| **Mode 2: Scale All (10 practices)** | +50,000 patients (+100,000 claims) | 14 seconds | **25 seconds** | 72 MB |
-| **Mode 3: Combined** | Full Anonymize + Scale 10 practices | 18 seconds | **35 seconds** | 85 MB |
+| **Mode 2: Scale Practice** | +10,000 patients (+30,000 claims, `-c 3`) | 3.8 seconds | **7.5 seconds** (local) / **1.5 min** (cloud) | 58 MB |
+| **Mode 2: Scale All (10 practices)** | +50,000 patients (+100,000 claims) | 14 seconds | **25 sec** (local) / **3 to 4 min** (worst-case cloud RDS) | 72 MB |
+| **Mode 3: Combined** | Full Anonymize + Scale 10 practices | 18 seconds | **35 sec** (local) / **3 to 4 min** (worst-case cloud RDS) | 85 MB |
 | **Status Inspection (`--status`)** | Any size database | 0.02 seconds | **0.08 seconds** | 22 MB |
 
 ### Why the Engine is Up to 10x Faster
@@ -569,3 +569,4 @@ The pipeline strictly guarantees the following database and clinical invariants:
 ### Q4: `Database is already marked as anonymized`
 - **Cause**: Safety protection to avoid double-shifting dates or corrupting already sanitized data.
 - **Solution**: To re-run on purpose, use Mode 4 (`python cli.py --mode 4`) or pass `--force-anonymize`.
+

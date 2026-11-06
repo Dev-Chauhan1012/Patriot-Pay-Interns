@@ -343,15 +343,15 @@ python -m venv .venv
     <tr>
       <td><strong>Mode 2 (Scale ALL 10 practices)</strong></td>
       <td>+50,000 patients (+100k claims)</td>
-      <td>14.0 sec</td>
-      <td><strong>25.0 sec</strong></td>
+      <td>14.0 sec (local)</td>
+      <td><strong>3 to 4 min</strong> (cloud RDS)</td>
       <td>72 MB</td>
     </tr>
     <tr>
       <td><strong>Mode 3 (Combined: Anon + Scale)</strong></td>
       <td>Full Anon + 50k patients</td>
-      <td>18.0 sec</td>
-      <td><strong>35.0 sec</strong></td>
+      <td>18.0 sec (local)</td>
+      <td><strong>3 to 4 min</strong> (cloud RDS)</td>
       <td>85 MB</td>
     </tr>
   </tbody>
@@ -480,7 +480,7 @@ python -m venv .venv
     <div class="card-desc">
       <strong>What it Does:</strong> Calculates missing patient delta, syncs primary key sequences, generates synthetic patients with <code>communication_approach_id = NULL</code>, and inserts 1, 2, or 3 claims.<br>
       <strong>Requirements:</strong> <code>--mode 2</code>, <code>--practice-id</code>, <code>--target-count</code>. Optional: <code>-c &lt;1|2|3&gt;</code>.<br>
-      <strong>Max Worst-Case Time:</strong> 4.5s (10k patients) to 25s (50k patients).
+      <strong>Max Worst-Case Time:</strong> 4.5s (10k patients) to 3–4 min (50k+ patients over Cloud/RDS).
     </div>
   </div>
 
@@ -489,7 +489,7 @@ python -m venv .venv
     <div class="card-desc">
       <strong>What it Does:</strong> Executes full Safe Harbor anonymization followed immediately by practice scaling inside a <strong>single atomic transaction</strong>. Full rollback if any step fails.<br>
       <strong>Requirements:</strong> <code>--mode 3</code>, <code>--practice-id</code>, <code>--target-count</code>.<br>
-      <strong>Max Worst-Case Time:</strong> 35 seconds (full pass + 50k patients).
+      <strong>Max Worst-Case Time:</strong> 3 to 4 minutes (full pass + 50k patients over Cloud/RDS).
     </div>
   </div>
 </div>
