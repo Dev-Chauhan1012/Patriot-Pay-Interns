@@ -34,6 +34,25 @@ CPT_PROCEDURE_CATALOG: List[str] = [
     "99385: PREVENTIVE MEDICINE NEW PATIENT 18-39 YRS",
 ]
 
+# Cached attending doctor rosters per practice (20 to 30 doctors each)
+# Mirrors real-world medical staff rosters and eliminates redundant Faker calls at scale
+_PRACTICE_DOCTOR_ROSTERS: Dict[Any, List[str]] = {}
+
+
+def get_practice_doctor_roster(practice_id: Any) -> List[str]:
+    """Retrieve or generate a staff roster of 20 to 30 doctors for a given practice."""
+    if practice_id not in _PRACTICE_DOCTOR_ROSTERS:
+        _PRACTICE_DOCTOR_ROSTERS[practice_id] = [
+            strategies.generate_fake_value("fake_provider_name")
+            for _ in range(random.randint(20, 30))
+        ]
+    return _PRACTICE_DOCTOR_ROSTERS[practice_id]
+
+
+def clear_doctor_rosters() -> None:
+    """Clear cached doctor rosters (useful for test resets)."""
+    _PRACTICE_DOCTOR_ROSTERS.clear()
+
 def synchronize_claims_primary_key_sequences(database: Database) -> None:
     """Synchronize claims and claim_details PostgreSQL identity sequences.
 
@@ -186,6 +205,7 @@ def create_claims_and_details_for_patients(
         last_name = patient.get("last_name", "")
         patient_full_name = f"{first_name} {last_name}".strip()
         patient_dob = patient.get("dob")
+        doctor_roster = get_practice_doctor_roster(practice_id)
 
         # Determine number of claims: manual choice (1-3) or random (1-3)
         if claims_per_patient in (1, 2, 3):
@@ -219,7 +239,7 @@ def create_claims_and_details_for_patients(
             claim_total_discount = sum(item["discount"] for item in line_items)
             claim_total_due = sum(item["due"] for item in line_items)
 
-            fake_provider_name = strategies.generate_fake_value("fake_provider_name")
+            fake_provider_name = random.choice(doctor_roster) if doctor_roster else strategies.generate_fake_value("fake_provider_name")
 
             claim_records_to_insert.append((
                 claim_external_id,
