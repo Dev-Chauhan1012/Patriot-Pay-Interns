@@ -203,7 +203,7 @@ def create_claims_and_details_for_patients(
         practice_id = patient.get("practice_id")
         first_name = patient.get("first_name", "")
         last_name = patient.get("last_name", "")
-        patient_full_name = f"{first_name} {last_name}".strip()
+        patient_full_name = patient.get("full_name") or f"{first_name} {last_name}".strip()
         patient_dob = patient.get("dob")
         doctor_roster = get_practice_doctor_roster(practice_id)
 

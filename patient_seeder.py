@@ -179,7 +179,7 @@ def generate_and_insert_synthetic_patients(
             preferred_language,
             payment_portal_token
         ) VALUES %s
-        RETURNING id, external_id, first_name, last_name, dob, practice_id;
+        RETURNING id, external_id, first_name, last_name, full_name, dob, practice_id;
     """
 
     total_patients_created = 0
@@ -246,7 +246,7 @@ def generate_and_insert_synthetic_patients(
                 cursor,
                 sql_bulk_insert_patient,
                 synthetic_patient_records,
-                page_size=500,
+                page_size=batch_size,
                 fetch=True,
             )
             inserted_patient_records.extend(returned_rows)
