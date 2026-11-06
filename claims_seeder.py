@@ -125,7 +125,7 @@ def generate_fake_date_of_service(patient_dob: Optional[date] = None) -> date:
 def create_claims_and_details_for_patients(
     database: Database,
     patients: List[Dict[str, Any]],
-    claims_per_patient: Optional[int] = None,
+    claims_per_patient: int = 1,
     batch_size: int = 1000,
 ) -> Tuple[int, int]:
     """Generate and insert claims and claim details for the given newly created patients.
@@ -134,8 +134,7 @@ def create_claims_and_details_for_patients(
         database: Active Database connection wrapper.
         patients: List of patient records with keys:
                   'id', 'external_id', 'first_name', 'last_name', 'dob', 'practice_id'.
-        claims_per_patient: Exact count of claims to create (1, 2, or 3),
-                            or None to assign random 1 to 3 claims per patient.
+        claims_per_patient: Exact count of claims to create (must strictly be 1, 2, or 3).
         batch_size: Number of records to batch per SQL execution.
 
     Returns:
@@ -143,6 +142,11 @@ def create_claims_and_details_for_patients(
     """
     if not patients:
         return 0, 0
+
+    if claims_per_patient not in (1, 2, 3):
+        raise ValueError(
+            f"claims_per_patient must strictly be 1, 2, or 3 (got {claims_per_patient}). Cannot be null or random."
+        )
 
     # Ensure identity sequences are synchronized before inserting
     synchronize_claims_primary_key_sequences(database)
@@ -207,11 +211,8 @@ def create_claims_and_details_for_patients(
         patient_dob = patient.get("dob")
         doctor_roster = get_practice_doctor_roster(practice_id)
 
-        # Determine number of claims: manual choice (1-3) or random (1-3)
-        if claims_per_patient in (1, 2, 3):
-            num_claims = claims_per_patient
-        else:
-            num_claims = random.randint(1, 3)
+        # Exact count of claims to create (must strictly be 1, 2, or 3)
+        num_claims = claims_per_patient
 
         for _ in range(num_claims):
             claim_external_id = f"CLM-{uuid.uuid4().hex[:8].upper()}"

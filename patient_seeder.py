@@ -137,7 +137,7 @@ def generate_and_insert_synthetic_patients(
     missing_patient_count: int,
     available_communication_approach_ids: Optional[list] = None,
     batch_size: int = 1000,
-    claims_per_patient: Optional[int] = None,
+    claims_per_patient: int = 1,
 ) -> Tuple[int, int, int]:
     """Generate and batch-insert synthetic patients, along with realistic claims and line items.
     
@@ -147,13 +147,18 @@ def generate_and_insert_synthetic_patients(
         missing_patient_count: The exact number of patients to generate and insert.
         available_communication_approach_ids: Optional approach IDs (retained for backward compatibility).
         batch_size: Number of records to generate and insert per batch.
-        claims_per_patient: Number of claims to create per patient (1, 2, 3), or None for random 1-3.
+        claims_per_patient: Number of claims to create per patient (strictly 1, 2, or 3).
         
     Returns:
         Tuple[int, int, int]: (patients_created, claims_created, details_created).
     """
     if missing_patient_count <= 0:
         return 0, 0, 0
+
+    if claims_per_patient not in (1, 2, 3):
+        raise ValueError(
+            f"claims_per_patient must strictly be 1, 2, or 3 (got {claims_per_patient}). Cannot be null or random."
+        )
 
     sql_bulk_insert_patient = """
         INSERT INTO patients (
@@ -232,11 +237,7 @@ def generate_and_insert_synthetic_patients(
                     paper_verification_status,
                     current_timestamp_utc,
                     current_timestamp_utc,
-                    (
-                        random.choice(available_communication_approach_ids)
-                        if available_communication_approach_ids and available_communication_approach_ids[0] is not None
-                        else None
-                    ),
+                    None,  # communication_approach_id set to NULL
                     practice_id,
                     "en",
                     None,  # payment_portal_token set to NULL

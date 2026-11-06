@@ -161,13 +161,17 @@ class AnonymizerRunner:
         target_patient_count: int, 
         batch_size: int = 1000, 
         is_dry_run: bool = False,
-        claims_per_patient: Optional[int] = None,
+        claims_per_patient: int = 1,
     ) -> Tuple[int, int, int, int, int]:
         """Scale a specific practice to target_patient_count by inserting synthetic patients, claims, and claim details."""
         if target_patient_count < 0:
             raise ValueError(f"Target patient count cannot be negative, got {target_patient_count}.")
         if target_patient_count > 10000:
             raise ValueError(f"Target patient count cannot exceed 10,000 per practice, got {target_patient_count:,}.")
+        if claims_per_patient not in (1, 2, 3):
+            raise ValueError(
+                f"claims_per_patient must strictly be 1, 2, or 3 (got {claims_per_patient}). Cannot be null or random."
+            )
 
         patient_seeder.ensure_practice_exists(self.db, practice_id)
         patient_seeder.synchronize_patient_primary_key_sequence(self.db)
@@ -208,7 +212,7 @@ class AnonymizerRunner:
         practice_targets: list[dict],
         batch_size: int = 1000,
         is_dry_run: bool = False,
-        claims_per_patient: Optional[int] = None,
+        claims_per_patient: int = 1,
     ) -> list[dict]:
         """Scale multiple practices to their target patient counts in a single workflow.
         
@@ -221,12 +225,16 @@ class AnonymizerRunner:
                 - 'missing_count': Number of synthetic patients needed
             batch_size: Batch size for inserting synthetic records.
             is_dry_run: If True, skips actual inserts for simulation.
-            claims_per_patient: Number of claims to create per patient (1, 2, 3), or None for random 1-3.
+            claims_per_patient: Number of claims to create per patient (strictly 1, 2, or 3).
             
         Returns:
             list[dict]: Execution summary per practice with initial, added, and final counts,
                         as well as claims and procedure details counts.
         """
+        if claims_per_patient not in (1, 2, 3):
+            raise ValueError(
+                f"claims_per_patient must strictly be 1, 2, or 3 (got {claims_per_patient}). Cannot be null or random."
+            )
         # Synchronize primary key sequence once upfront for all practices
         patient_seeder.synchronize_patient_primary_key_sequence(self.db)
         available_approach_ids = patient_seeder.fetch_available_communication_approach_ids(self.db)

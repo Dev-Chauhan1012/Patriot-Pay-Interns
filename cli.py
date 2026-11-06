@@ -89,9 +89,10 @@ Examples:
     parser.add_argument(
         "--claims-per-patient",
         "-c",
-        type=str,
-        default="1",
-        help="Number of claims per synthetic patient: '1', '2', '3', or 'random' (1 to 3 claims). Default: '1'.",
+        type=int,
+        choices=[1, 2, 3],
+        default=1,
+        help="Number of claims per synthetic patient: strictly 1, 2, or 3 (Default: 1). Cannot be null or random.",
     )
     parser.add_argument(
         "--batch-size",
@@ -117,12 +118,6 @@ Examples:
         dest="force_anonymize",
         action="store_true",
         help="Force re-anonymization even if database is already marked anonymized.",
-    )
-    parser.add_argument(
-        "--yes", "-y",
-        action="store_true",
-        default=True,
-        help="Auto-confirm execution without interactive prompts (enabled by default).",
     )
     if len(sys.argv) == 1:
         parser.print_help()
@@ -174,16 +169,17 @@ def display_status_report(runner: "AnonymizerRunner") -> None:
     print("==================================================\n")
 
 
-def parse_claims_per_patient(raw_value: Optional[str]) -> Optional[int]:
-    """Parse claims per patient count: 1, 2, 3, or None (for random 1-3)."""
+def parse_claims_per_patient(raw_value: Any) -> int:
+    """Parse claims per patient count: strictly 1, 2, or 3 (cannot be null or random)."""
     if raw_value is None:
         return 1
-    clean_val = str(raw_value).strip().lower()
-    if clean_val in ("random", "none", "0"):
-        return None
-    if clean_val in ("1", "2", "3"):
-        return int(clean_val)
-    raise ValueError(f"Invalid --claims-per-patient '{raw_value}'. Allowed values: 1, 2, 3, or 'random'.")
+    try:
+        val = int(raw_value)
+        if val in (1, 2, 3):
+            return val
+    except (ValueError, TypeError):
+        pass
+    raise ValueError(f"Invalid --claims-per-patient '{raw_value}'. Must strictly be 1, 2, or 3 (cannot be null or random).")
 
 
 def parse_practice_input(
@@ -304,8 +300,7 @@ def display_confirmation_banner(
                 print(" -------------------------------------------------")
                 print(f" Total Patients to Seed: {total_to_seed}")
 
-        claims_label = f"{claims_per_patient}" if claims_per_patient is not None else "Random (1 to 3)"
-        print(f" Claims per Patient: {claims_label}")
+        print(f" Claims per Patient: {claims_per_patient}")
         print(" Details per Claim : 1")
     elif mode == 4:
         print(" Mode              : 4. Force re-anonymize data")

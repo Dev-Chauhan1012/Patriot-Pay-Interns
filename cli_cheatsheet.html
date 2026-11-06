@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Patriot Pay - Complete CLI Arguments & Database Connectivity Guide</title>
+<style>
+  @page {
+    size: A4;
+    margin: 12mm 14mm;
+    @bottom-right {
+      content: "Page " counter(page);
+    }
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: #1e293b;
+    background-color: #ffffff;
+    line-height: 1.45;
+    font-size: 9pt;
+    margin: 0;
+    padding: 0;
+  }
+
+  .header {
+    border-bottom: 2.5px solid #2563eb;
+    padding-bottom: 10px;
+    margin-bottom: 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+  }
+
+  .header h1 {
+    font-size: 17pt;
+    font-weight: 800;
+    color: #0f172a;
+    margin: 0 0 3px 0;
+    letter-spacing: -0.4px;
+  }
+
+  .header .subtitle {
+    font-size: 9.5pt;
+    color: #64748b;
+    margin: 0;
+    font-weight: 500;
+  }
+
+  .header .badge {
+    background: #dbeafe;
+    color: #1d4ed8;
+    padding: 3px 8px;
+    border-radius: 5px;
+    font-size: 8pt;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+
+  h2 {
+    font-size: 11pt;
+    font-weight: 700;
+    color: #0f172a;
+    border-left: 3.5px solid #2563eb;
+    padding-left: 8px;
+    margin-top: 14px;
+    margin-bottom: 8px;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+  }
+
+  p {
+    margin: 0 0 8px 0;
+    color: #334155;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 12px;
+    font-size: 8.5pt;
+  }
+
+  th {
+    background-color: #f1f5f9;
+    color: #0f172a;
+    text-align: left;
+    font-weight: 700;
+    padding: 6px 8px;
+    border-top: 1px solid #cbd5e1;
+    border-bottom: 2px solid #94a3b8;
+  }
+
+  td {
+    padding: 5px 8px;
+    border-bottom: 1px solid #e2e8f0;
+    vertical-align: top;
+  }
+
+  tr:nth-child(even) td {
+    background-color: #f8fafc;
+  }
+
+  .flag-name {
+    font-family: "Cascadia Code", Consolas, monospace;
+    font-weight: 700;
+    color: #0f172a;
+  }
+
+  .flag-short {
+    font-family: "Cascadia Code", Consolas, monospace;
+    background: #f1f5f9;
+    padding: 1px 4px;
+    border-radius: 3px;
+    color: #475569;
+    font-weight: 600;
+  }
+
+  .req-badge {
+    display: inline-block;
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-size: 7.5pt;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+
+  .req-yes {
+    background: #fee2e2;
+    color: #b91c1c;
+  }
+
+  .req-no {
+    background: #f1f5f9;
+    color: #64748b;
+  }
+
+  .code-block {
+    background-color: #0f172a;
+    color: #f8fafc;
+    padding: 8px 12px;
+    border-radius: 5px;
+    font-family: "Cascadia Code", Consolas, monospace;
+    font-size: 8pt;
+    line-height: 1.4;
+    margin-bottom: 10px;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+
+  .code-comment {
+    color: #94a3b8;
+  }
+
+  .code-cmd {
+    color: #38bdf8;
+    font-weight: 600;
+  }
+
+  .code-arg {
+    color: #a7f3d0;
+  }
+
+  .card-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .card {
+    border: 1px solid #e2e8f0;
+    border-radius: 5px;
+    padding: 8px 10px;
+    background: #ffffff;
+  }
+
+  .card-title {
+    font-weight: 700;
+    font-size: 9pt;
+    color: #0f172a;
+    margin-bottom: 2px;
+  }
+
+  .card-desc {
+    font-size: 8pt;
+    color: #64748b;
+    margin: 0;
+  }
+
+  .callout {
+    background: #eff6ff;
+    border-left: 3.5px solid #3b82f6;
+    padding: 8px 10px;
+    border-radius: 4px;
+    margin-bottom: 10px;
+    font-size: 8.5pt;
+    color: #1e40af;
+  }
+
+  .callout-warn {
+    background: #fffbeb;
+    border-left: 3.5px solid #f59e0b;
+    padding: 8px 10px;
+    border-radius: 4px;
+    margin-bottom: 10px;
+    font-size: 8.5pt;
+    color: #92400e;
+  }
+
+  .page-break {
+    page-break-before: always;
+  }
+
+  .footer {
+    margin-top: 16px;
+    border-top: 1px solid #e2e8f0;
+    padding-top: 6px;
+    display: flex;
+    justify-content: space-between;
+    font-size: 7.5pt;
+    color: #94a3b8;
+  }
+</style>
+</head>
+<body>
+
+<!-- ================= PAGE 1: CLI ARGUMENTS & MODES ================= -->
+<div class="header">
+  <div>
+    <h1>Patriot Pay CLI & Database Reference</h1>
+    <div class="subtitle">Complete Non-Interactive Command-Line Manual & Connectivity Guide</div>
+  </div>
+  <div>
+    <span class="badge">100% Non-Interactive</span>
+  </div>
+</div>
+
+<div class="callout">
+  <strong>Headless & Automated:</strong> The pipeline runs strictly via command-line arguments with <strong>zero interactive input() prompts</strong>. Ideal for automated CI/CD pipelines, Docker, shell scripts, and terminal automation.
+</div>
+
+<h2>1. Complete CLI Arguments Matrix</h2>
+
+<table>
+  <thead>
+    <tr>
+      <th style="width: 22%;">Flag</th>
+      <th style="width: 8%;">Short</th>
+      <th style="width: 14%;">Required?</th>
+      <th style="width: 14%;">Default</th>
+      <th style="width: 42%;">Description & Allowed Values</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td class="flag-name">--mode</td>
+      <td><span class="flag-short">-m</span></td>
+      <td><span class="req-badge req-yes">Required*</span></td>
+      <td><code>None</code></td>
+      <td><code>1</code> (Anonymize only), <code>2</code> (Scale only), <code>3</code> (Both), <code>4</code> (Force).<br><em>*Not required when passing <code>--status</code> or <code>help</code>.</em></td>
+    </tr>
+    <tr>
+      <td class="flag-name">--practice-id</td>
+      <td><span class="flag-short">-p</span></td>
+      <td><span class="req-badge req-yes">Required**</span></td>
+      <td><code>None</code></td>
+      <td>Target practice ID(s): single ID (<code>10</code>), comma list (<code>1,3,5</code>), or <code>all</code>.<br><em>**Required for Mode 2 & Mode 3.</em></td>
+    </tr>
+    <tr>
+      <td class="flag-name">--target-count</td>
+      <td><span class="flag-short">-t</span></td>
+      <td><span class="req-badge req-yes">Required**</span></td>
+      <td><code>None</code></td>
+      <td>Target total patient count per practice (<code>0</code> to <code>10,000</code>).<br><em>**Required for Mode 2 & Mode 3.</em></td>
+    </tr>
+    <tr>
+      <td class="flag-name">--claims-per-patient</td>
+      <td><span class="flag-short">-c</span></td>
+      <td><span class="req-badge req-no">Optional</span></td>
+      <td><code>1</code></td>
+      <td>Claims per patient: strictly <code>1</code>, <code>2</code>, or <code>3</code> (cannot be 0, null, or random).</td>
+    </tr>
+    <tr>
+      <td class="flag-name">--batch-size</td>
+      <td><span class="flag-short">-b</span></td>
+      <td><span class="req-badge req-no">Optional</span></td>
+      <td><code>1000</code></td>
+      <td>Batch size for multi-row PostgreSQL <code>execute_values</code> inserts (e.g. <code>500</code>, <code>1000</code>, <code>2000</code>).</td>
+    </tr>
+    <tr>
+      <td class="flag-name">--status</td>
+      <td>—</td>
+      <td><span class="req-badge req-no">Optional</span></td>
+      <td><code>False</code></td>
+      <td><strong>Read-Only Inspection:</strong> Displays DB connection, registered practices, patient counts, and exits cleanly.</td>
+    </tr>
+    <tr>
+      <td class="flag-name">--dry-run</td>
+      <td>—</td>
+      <td><span class="req-badge req-no">Optional</span></td>
+      <td><code>False</code></td>
+      <td><strong>Safe Simulation:</strong> Runs full calculations and SQL, then rolls back transaction cleanly (zero DB writes).</td>
+    </tr>
+    <tr>
+      <td class="flag-name">--force-anonymize</td>
+      <td><span class="flag-short">-f</span></td>
+      <td><span class="req-badge req-no">Optional</span></td>
+      <td><code>False</code></td>
+      <td>Forces full re-anonymization with fresh identities even if database is already marked completed.</td>
+    </tr>
+    <tr>
+      <td class="flag-name">help</td>
+      <td><span class="flag-short">-h</span></td>
+      <td><span class="req-badge req-no">Optional</span></td>
+      <td>—</td>
+      <td>Displays full options manual and command examples (also triggered by bare <code>python cli.py</code>).</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>2. Operational Modes Reference</h2>
+
+<div class="card-grid">
+  <div class="card">
+    <div class="card-title">Mode 1: Anonymize Data Only</div>
+    <div class="card-desc">Applies Safe Harbor de-identification across all 6 tables (patients, claims, claim_details, payments, payment_timeline, reminders_timeline). Financial totals are 100% preserved.</div>
+  </div>
+  <div class="card">
+    <div class="card-title">Mode 2: Scale Patients & Claims Only</div>
+    <div class="card-desc">Generates new synthetic patients, claims, and procedure line items up to target counts. Existing base records are untouched. Communication approach is set to NULL.</div>
+  </div>
+  <div class="card">
+    <div class="card-title">Mode 3: Anonymize + Scale Combined</div>
+    <div class="card-desc">Executes full database anonymization followed immediately by practice scaling in a <strong>single atomic transaction</strong>. If any step fails, all changes roll back.</div>
+  </div>
+  <div class="card">
+    <div class="card-title">Mode 4: Force Re-Anonymize</div>
+    <div class="card-desc">Bypasses the "already anonymized" tracking gate. Re-generates brand new synthetic identities and re-shifts dates across the database from scratch.</div>
+  </div>
+</div>
+
+<h2>3. Command Cheat Sheet & Quick Examples</h2>
+
+<div class="code-block"><span class="code-comment"># 1. Read-only inspection (check DB host, practice list, and patient counts)</span>
+<span class="code-cmd">python</span> cli.py <span class="code-arg">--status</span>
+
+<span class="code-comment"># 2. View built-in help and flag manual</span>
+<span class="code-cmd">python</span> cli.py <span class="code-arg">help</span>
+
+<span class="code-comment"># 3. Anonymize existing base data only (Mode 1)</span>
+<span class="code-cmd">python</span> cli.py <span class="code-arg">--mode 1</span>
+
+<span class="code-comment"># 4. Scale ALL practices to 10,000 patients with 3 claims each (Heavy Seeding Run)</span>
+<span class="code-cmd">python</span> cli.py <span class="code-arg">--mode 2 --practice-id all --target-count 10000 --claims-per-patient 3</span>
+
+<span class="code-comment"># 5. Scale specific practices (e.g. 1, 3, 5) to 5,000 patients with 2 claims each</span>
+<span class="code-cmd">python</span> cli.py <span class="code-arg">-m 2 -p 1,3,5 -t 5000 -c 2</span>
+
+<span class="code-comment"># 6. Combined Run: Anonymize base data + scale Practice 1 to 5,000 patients</span>
+<span class="code-cmd">python</span> cli.py <span class="code-arg">--mode 3 -p 1 -t 5000 -c 1</span>
+
+<span class="code-comment"># 7. Safe Simulation / Dry Run (verify calculations & SQL speed without saving to DB)</span>
+<span class="code-cmd">python</span> cli.py <span class="code-arg">--mode 2 -p all -t 500 --dry-run</span>
+
+<span class="code-comment"># 8. Force re-anonymize database even if previously completed</span>
+<span class="code-cmd">python</span> cli.py <span class="code-arg">--mode 4</span></div>
+
+<div class="footer">
+  <div>Patriot Pay Engineering Team &bull; Page 1 of 2</div>
+  <div>Author: Sunil Kanjariya &bull; Branch: <code>sunil-perf-and-bugfixes</code></div>
+</div>
+
+<!-- ================= PAGE 2: DATABASE CONNECTIVITY GUIDE ================= -->
+<div class="page-break"></div>
+
+<div class="header">
+  <div>
+    <h1>Database Connectivity Guide</h1>
+    <div class="subtitle">Local PostgreSQL, Amazon AWS RDS, Docker, and CI/CD Setup</div>
+  </div>
+  <div>
+    <span class="badge">Connection Manual</span>
+  </div>
+</div>
+
+<p>The pipeline automatically connects using standard <code>psycopg2</code>. It supports <strong>local databases, remote servers, Docker, and Amazon AWS RDS</strong> out of the box with zero code changes required.</p>
+
+<h2>1. Method 1: Local PostgreSQL (Using .env File)</h2>
+<p>The standard way for local development. Create or update the <code>.env</code> file in the repository root:</p>
+
+<div class="code-block"><span class="code-comment"># .env file for Local PostgreSQL:</span>
+DATABASE_HOST=localhost
+DATABASE_PORT=5432
+DATABASE_NAME=uatlive_local
+DATABASE_USER=postgres
+DATABASE_PASSWORD=your_local_password
+DATABASE_SSLMODE=disable</div>
+
+<h2>2. Method 2: Amazon AWS RDS (PostgreSQL Cloud)</h2>
+<p>To connect to an AWS RDS instance, provide the RDS <strong>Endpoint</strong> as the host and enforce SSL:</p>
+
+<div class="code-block"><span class="code-comment"># .env file for Amazon AWS RDS:</span>
+DATABASE_HOST=patriot-pay-db.c9akciq32.us-east-1.rds.amazonaws.com
+DATABASE_PORT=5432
+DATABASE_NAME=uatlive
+DATABASE_USER=postgres
+DATABASE_PASSWORD=your_rds_master_password
+DATABASE_SSLMODE=require</div>
+
+<div class="callout-warn">
+  <strong>⚠️ Crucial Amazon AWS RDS Requirements:</strong>
+  <ul style="margin: 4px 0 0 16px; padding: 0;">
+    <li><strong>SSL Enforcement:</strong> AWS RDS requires SSL encrypted connections. Always set <code>DATABASE_SSLMODE=require</code>.</li>
+    <li><strong>AWS Security Group Rule:</strong> In the AWS RDS Console, the attached <strong>VPC Security Group</strong> must have an inbound rule allowing port <strong>5432</strong> from your computer's public IP (or EC2 / VPN subnet).</li>
+  </ul>
+</div>
+
+<h2>3. Method 3: Single Connection String (DATABASE_URL)</h2>
+<p>Instead of separate variables, you can provide one unified URI in <code>.env</code> or shell:</p>
+
+<div class="code-block"><span class="code-comment"># Single connection string in .env:</span>
+DATABASE_URL=postgresql://postgres:your_password@patriot-pay-db.c9akciq32.us-east-1.rds.amazonaws.com:5432/uatlive?sslmode=require</div>
+
+<h2>4. Method 4: CI/CD, Docker & Terminal Environment Variables</h2>
+<p>For automated pipelines (GitHub Actions, Jenkins, Docker, AWS Lambda), set environment variables directly without needing a physical <code>.env</code> file:</p>
+
+<div class="code-block"><span class="code-comment"># Windows (PowerShell):</span>
+<span class="code-cmd">$env:DATABASE_URL</span> = <span class="code-arg">"postgresql://postgres:pass@your-rds-host:5432/uatlive?sslmode=require"</span>
+<span class="code-cmd">python</span> cli.py <span class="code-arg">--mode 1</span>
+
+<span class="code-comment"># Linux / macOS / Bash:</span>
+<span class="code-cmd">export</span> DATABASE_URL=<span class="code-arg">"postgresql://postgres:pass@your-rds-host:5432/uatlive?sslmode=require"</span>
+<span class="code-cmd">python</span> cli.py <span class="code-arg">--mode 1</span>
+
+<span class="code-comment"># Linux / macOS One-Liner (zero environment pollution):</span>
+DATABASE_URL=<span class="code-arg">"postgresql://postgres:pass@your-rds-host:5432/uatlive?sslmode=require"</span> <span class="code-cmd">python</span> cli.py <span class="code-arg">--mode 1</span></div>
+
+<h2>5. How to Test Database Connectivity (Read-Only)</h2>
+<p>Always verify your database connection safely before executing any data operations:</p>
+
+<div class="code-block"><span class="code-cmd">python</span> cli.py <span class="code-arg">--status</span></div>
+
+<p><strong>Expected Output on Successful Connection:</strong></p>
+<div class="code-block" style="background: #1e293b; color: #e2e8f0;">==================================================
+ DATABASE CONNECTION & STATUS
+==================================================
+ Database       : uatlive (patriot-pay-db.c9akciq32.us-east-1.rds.amazonaws.com:5432)
+ Total Patients : 870
+ Status         : PENDING (Not Anonymized)
+==================================================
+ REGISTERED PRACTICES & PATIENT COUNTS
+  • Practice ID 1  : Demo Practice Alpha              |    20 patients
+  • Practice ID 2  : Demo Healthcare Associates       |    15 patients
+  ...
+ Total Registered Practices: 10
+ Total Database Patients   : 870
+==================================================</div>
+
+<h2>6. Core Safety & Production Invariants</h2>
+<ul>
+  <li><strong>Mathematical Due Invariant:</strong> <code>due = max(0.00, fee - paid - insurance - discount)</code>. Negative due amounts are strictly prevented.</li>
+  <li><strong>Doctor Roster Pooling:</strong> Claims pick from 20–30 attending doctors per practice (eliminates massive CPU bottlenecks).</li>
+  <li><strong>Safe Nulls:</strong> Synthetic patient <code>communication_approach_id</code> and claim <code>is_resolved_as_not_present</code>, <code>location</code>, <code>resolved_at</code> are safely inserted as SQL NULL.</li>
+  <li><strong>Atomic Transactions:</strong> All operations execute inside an isolated transaction; errors or interrupts automatically roll back cleanly.</li>
+</ul>
+
+<div class="footer">
+  <div>Patriot Pay Engineering Team &bull; Page 2 of 2</div>
+  <div>Author: Sunil Kanjariya &bull; Branch: <code>sunil-perf-and-bugfixes</code></div>
+</div>
+
+</body>
+</html>
