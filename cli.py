@@ -1,17 +1,10 @@
-"""Command-Line Interface (CLI) and Interactive Terminal Experience.
+"""Command-Line Interface (CLI) for Database Anonymizer and Synthetic Scaler.
 
-Handles:
-- Immediate database connection & status check on startup.
-- Interactive mode selection:
-    1. Anonymize data only
-    2. Scale / Generate synthetic patients only (standalone generator)
-    3. Anonymize data + Scale patients
-    4. Force re-anonymize
-    5. Exit
-- Flexible practice selection: single ID (e.g. 10), multiple IDs (e.g. 1, 3, 5), or 'all'.
-- Pre-flight patient count check before prompting or confirming target count.
-- Confirmation prompts (y/n) with multi-practice summary banner.
-- Displaying execution benchmarks and runtime statistics.
+Fully non-interactive (CLI-Only):
+- Executes strictly via command-line flags (no interactive input() prompts).
+- Supports all operational modes, multi-practice filters, custom target counts,
+  configurable claims-per-patient ratios, batch sizing, and dry-run simulations.
+- Provides immediate database inspection via --status.
 """
 
 import argparse
@@ -34,12 +27,44 @@ MAX_PRACTICE_PATIENT_LIMIT = 10000
 
 
 def parse_arguments() -> argparse.Namespace:
-    """Parse command-line flags."""
+    """Parse command-line flags for 100% CLI-driven execution."""
+    # Support 'help' command directly (e.g. python cli.py help)
+    if len(sys.argv) > 1 and sys.argv[1].lower() in ("help", "-help", "h"):
+        sys.argv[1] = "--help"
+
     parser = argparse.ArgumentParser(
-        description="Enterprise Database Anonymizer and Practice Patient Scaler."
+        description="Enterprise Database Anonymizer and Practice Patient Scaler (CLI-Only / Non-Interactive).",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+Examples:
+  # 1. Display this help documentation:
+  python cli.py help
+  python cli.py --help
+
+  # 2. Read-only inspection (status & practice patient counts):
+  python cli.py --status
+
+  # 3. Mode 1: Anonymize existing database only:
+  python cli.py --mode 1
+
+  # 4. Mode 2: Scale all practices to 10,000 patients with 3 claims each:
+  python cli.py --mode 2 --practice-id all --target-count 10000 --claims-per-patient 3
+
+  # 5. Mode 2: Scale specific practices (e.g. practices 1, 3, 5) with 2 claims each:
+  python cli.py --mode 2 --practice-id 1,3,5 --target-count 5000 --claims-per-patient 2
+
+  # 6. Mode 3: Anonymize existing data + Scale all practices in a single atomic transaction:
+  python cli.py --mode 3 --practice-id all --target-count 10000 --claims-per-patient 3
+
+  # 7. Mode 4: Force re-anonymize data even if previously anonymized:
+  python cli.py --mode 4
+
+  # 8. Simulation / Dry Run (verify throughput and calculations without saving):
+  python cli.py --mode 2 --practice-id 1 --target-count 500 --dry-run
+        """,
     )
     parser.add_argument(
-        "--mode",
+        "--mode", "-m",
         type=int,
         choices=[1, 2, 3, 4],
         default=None,
@@ -48,45 +73,61 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument(
         "--practice-id",
         "--practice-ids",
+        "-p",
         dest="practice_id",
         type=str,
         default=None,
-        help="Target practice ID(s) to scale (e.g. '10', '1,3,5', or 'all').",
+        help="Target practice ID(s) to scale: single ID (e.g. '10'), comma-separated (e.g. '1,3,5'), or 'all'.",
     )
     parser.add_argument(
         "--target-count",
+        "-t",
         type=int,
         default=None,
-        help="Target total patient count for each practice (e.g. 5000).",
+        help=f"Target total patient count for each selected practice (0 to {MAX_PRACTICE_PATIENT_LIMIT:,}).",
     )
     parser.add_argument(
         "--claims-per-patient",
-        type=int,
-        choices=[1, 2, 3],
-        default=None,
-        help="Number of claims per synthetic patient (1 to 3).",
+        "-c",
+        type=str,
+        default="1",
+        help="Number of claims per synthetic patient: '1', '2', '3', or 'random' (1 to 3 claims). Default: '1'.",
     )
     parser.add_argument(
         "--batch-size",
+        "-b",
         type=int,
         default=1000,
-        help="Batch size for generating synthetic patient records (default: 1000).",
+        help="Batch size for generating and inserting synthetic patient records (default: 1000).",
     )
     parser.add_argument(
-        "--yes", "-y",
+        "--status",
         action="store_true",
-        help="Automatic yes to confirmation prompt.",
+        help="Display live database connection info, registered practices, patient counts, and exit (read-only).",
     )
     parser.add_argument(
         "--dry-run",
         action="store_true",
-        help="Simulate the workflow and rollback changes at the end.",
+        help="Simulate the workflow and rollback changes at the end (zero modifications saved).",
     )
     parser.add_argument(
         "--force-anonymize",
+        "--force",
+        "-f",
+        dest="force_anonymize",
         action="store_true",
         help="Force re-anonymization even if database is already marked anonymized.",
     )
+    parser.add_argument(
+        "--yes", "-y",
+        action="store_true",
+        default=True,
+        help="Auto-confirm execution without interactive prompts (enabled by default).",
+    )
+    if len(sys.argv) == 1:
+        parser.print_help()
+        sys.exit(0)
+
     return parser.parse_args()
 
 
@@ -113,23 +154,36 @@ def display_startup_status(runner: "AnonymizerRunner") -> Tuple[bool, Optional[s
     return is_anon, anon_timestamp, total_patients
 
 
-def prompt_for_mode() -> int:
-    """Prompt the user to select an operational mode."""
-    print("\nSelect an operation:")
-    print("  1. Anonymize data only")
-    print("  2. Scale / Generate synthetic patients only")
-    print("  3. Anonymize data + Scale patients")
-    print("  4. Force re-anonymize")
-    print("  5. Exit")
-    while True:
-        try:
-            choice = input("Enter choice (1-5): ").strip()
-            if choice in ("1", "2", "3", "4", "5"):
-                return int(choice)
-            print("Invalid selection. Please enter 1, 2, 3, 4, or 5.")
-        except KeyboardInterrupt:
-            print("\nOperation cancelled by user.")
-            sys.exit(0)
+def display_status_report(runner: "AnonymizerRunner") -> None:
+    """Print complete read-only breakdown of practices, patient counts, and anonymization status."""
+    is_anon, anon_timestamp, total_patients = display_startup_status(runner)
+    all_practices = patient_seeder.fetch_all_registered_practices(runner.db)
+    selected_ids = [p["id"] for p in all_practices]
+    counts_map = patient_seeder.fetch_existing_patient_counts_by_practices(runner.db, selected_ids)
+
+    print("\n==================================================")
+    print(" REGISTERED PRACTICES & PATIENT COUNTS")
+    print("==================================================")
+    for p in all_practices:
+        pid = p["id"]
+        count = counts_map.get(pid, 0)
+        print(f"  • Practice ID {pid:<2} : {p['name'][:32]:<32} | {count:>5} patients")
+    print("--------------------------------------------------")
+    print(f" Total Registered Practices: {len(all_practices)}")
+    print(f" Total Database Patients   : {total_patients}")
+    print("==================================================\n")
+
+
+def parse_claims_per_patient(raw_value: Optional[str]) -> Optional[int]:
+    """Parse claims per patient count: 1, 2, 3, or None (for random 1-3)."""
+    if raw_value is None:
+        return 1
+    clean_val = str(raw_value).strip().lower()
+    if clean_val in ("random", "none", "0"):
+        return None
+    if clean_val in ("1", "2", "3"):
+        return int(clean_val)
+    raise ValueError(f"Invalid --claims-per-patient '{raw_value}'. Allowed values: 1, 2, 3, or 'random'.")
 
 
 def parse_practice_input(
@@ -184,80 +238,26 @@ def parse_practice_input(
     return [practices_by_id[pid] for pid in unique_ids]
 
 
-def prompt_for_practices(runner, default_input: str = None) -> list[dict]:
-    """Interactively prompt user to select practice(s) by ID, list, or 'all'.
-    
-    Args:
-        runner: AnonymizerRunner instance with active DB connection.
-        default_input: Optional practice input from CLI argument.
-        
-    Returns:
-        list[dict]: Validated list of practice dictionaries.
-    """
+def validate_and_parse_practices(runner: "AnonymizerRunner", practice_input: Optional[str]) -> list[dict]:
+    """Validate and return practice(s) specified via CLI argument."""
+    if not practice_input:
+        print("\n❌ Error: --practice-id is required for Mode 2 and Mode 3.")
+        print("   Examples: --practice-id all  OR  --practice-id 10  OR  --practice-id 1,3,5")
+        runner.db.close()
+        sys.exit(1)
+
     all_practices = patient_seeder.fetch_all_registered_practices(runner.db)
     if not all_practices:
         print("\n❌ Error: No practices registered in the database.")
         runner.db.close()
         sys.exit(1)
 
-    # If practice was supplied via CLI argument, validate directly
-    if default_input:
-        try:
-            return parse_practice_input(default_input, all_practices)
-        except ValueError as e:
-            print(f"\n❌ Error with command-line practice input: {e}")
-            runner.db.close()
-            sys.exit(1)
-
-    # Interactive prompt loop
-    while True:
-        try:
-            print("\nEnter Practice ID(s):")
-            print("  • Single ID         : e.g. 10")
-            print("  • Multiple IDs      : e.g. 1, 3, 5")
-            print("  • All Practices     : 'all'")
-            raw_val = input("Enter selection: ").strip()
-            selected = parse_practice_input(raw_val, all_practices)
-            return selected
-        except ValueError as err:
-            print(f"❌ {err}")
-        except KeyboardInterrupt:
-            print("\nOperation cancelled by user.")
-            sys.exit(0)
-
-
-def prompt_for_integer(
-    prompt_text: str,
-    error_label: str,
-    min_value: Optional[int] = 1,
-    max_value: Optional[int] = None
-) -> int:
-    """Prompt the user interactively for an integer input."""
-    while True:
-        try:
-            raw_value = input(prompt_text).strip()
-            val = int(raw_value)
-            if min_value is not None and val < min_value:
-                print(f"Invalid {error_label}: value must be at least {min_value}.")
-                continue
-            if max_value is not None and val > max_value:
-                print(f"Invalid {error_label}: value cannot exceed {max_value:,}.")
-                continue
-            return val
-        except ValueError:
-            print(f"Invalid {error_label}: please enter a valid integer.")
-        except KeyboardInterrupt:
-            print("\nOperation cancelled by user.")
-            sys.exit(0) 
-
-
-def prompt_for_confirmation() -> bool:
-    """Prompt the user for a yes/no confirmation."""
     try:
-        choice = input("Do you want to proceed? (y/n): ").strip().lower()
-        return choice in ("y", "yes")
-    except KeyboardInterrupt:
-        return False
+        return parse_practice_input(practice_input, all_practices)
+    except ValueError as e:
+        print(f"\n❌ Error with --practice-id: {e}")
+        runner.db.close()
+        sys.exit(1)
 
 
 def display_confirmation_banner(
@@ -269,7 +269,7 @@ def display_confirmation_banner(
 ) -> None:
     """Display the pre-execution confirmation summary table."""
     print("\n==================================================")
-    print(" CONFIRMATION SUMMARY")
+    print(" CONFIGURATION SUMMARY")
     print("==================================================")
     if mode == 1:
         print(" Mode              : 1. Anonymize data only")
@@ -304,9 +304,9 @@ def display_confirmation_banner(
                 print(" -------------------------------------------------")
                 print(f" Total Patients to Seed: {total_to_seed}")
 
-        if claims_per_patient is not None:
-            print(f" Claims per Patient: {claims_per_patient}")
-            print(f" Details per Claim : 1")
+        claims_label = f"{claims_per_patient}" if claims_per_patient is not None else "Random (1 to 3)"
+        print(f" Claims per Patient: {claims_label}")
+        print(" Details per Claim : 1")
     elif mode == 4:
         print(" Mode              : 4. Force re-anonymize data")
         if total_db_patients is not None:
@@ -363,30 +363,44 @@ def display_benchmark_summary(
 
 
 def main() -> None:
-    """Main CLI execution flow."""
+    """Main CLI execution flow (100% non-interactive)."""
     from runner import AnonymizerRunner
 
     args = parse_arguments()
 
-    # Step 1: Connect to DB and display live status upfront
+    # Step 1: Connect to DB
     runner = AnonymizerRunner()
+
+    # Handle read-only status inspection
+    if args.status:
+        display_status_report(runner)
+        runner.db.close()
+        sys.exit(0)
+
+    # Display live startup status
     is_anon, anon_timestamp, total_db_patients = display_startup_status(runner)
 
-    # Step 2: Determine operation mode
+    # Step 2: Determine operation mode strictly from CLI arguments
     mode = args.mode
     if mode is None:
         if args.force_anonymize:
             mode = 4
-        elif args.practice_id is not None or args.target_count is not None:
-            # If practice ID or target count is given from command line without mode, default to Mode 2 (Scale only)
-            mode = 2
         else:
-            mode = prompt_for_mode()
-
-    if mode == 5:
-        print("\nOperation cancelled by user. Zero changes made.")
-        runner.db.close()
-        sys.exit(0)
+            print("\n❌ Error: --mode is required when running the script.")
+            print("\nAvailable Modes:")
+            print("  --mode 1 : Anonymize existing database only")
+            print("  --mode 2 : Scale / Generate synthetic patients only")
+            print("  --mode 3 : Anonymize data + Scale patients")
+            print("  --mode 4 : Force re-anonymize")
+            print("\nQuick Examples:")
+            print("  python cli.py --mode 1")
+            print("  python cli.py --mode 2 --practice-id all --target-count 10000 --claims-per-patient 3")
+            print("  python cli.py --mode 3 --practice-id 1 --target-count 5000 --claims-per-patient 2")
+            print("  python cli.py --mode 4")
+            print("  python cli.py --status")
+            print("\nRun 'python cli.py --help' for complete documentation.\n")
+            runner.db.close()
+            sys.exit(1)
 
     # Pre-flight Gate: Prevent anonymizing an empty database
     if total_db_patients == 0 and mode in (1, 4):
@@ -401,12 +415,12 @@ def main() -> None:
 
     anon_label = f"ALREADY ANONYMIZED ({anon_timestamp}) -> Will Skip" if is_anon else "PENDING (Will Anonymize)"
 
-    # Step 3: Handle mode-specific prompts & validations
+    # Step 3: Handle mode-specific validations strictly from CLI arguments
     if mode == 1:
         # Mode 1: Anonymize data only
         if is_anon and not args.force_anonymize:
             print(f"\nℹ️ Database was ALREADY anonymized ({anon_timestamp}).")
-            print("   To re-anonymize this database, please choose Option 4 (Force re-anonymize).")
+            print("   To re-anonymize this database, please pass --mode 4 or --force-anonymize.")
             runner.db.close()
             sys.exit(0)
 
@@ -419,7 +433,7 @@ def main() -> None:
     elif mode in (2, 3):
         # Mode 2: Scale patients only (No anonymization)
         # Mode 3: Anonymize data + Scale patients
-        selected_practices = prompt_for_practices(runner, default_input=args.practice_id)
+        selected_practices = validate_and_parse_practices(runner, practice_input=args.practice_id)
 
         # Batch query existing patient counts for all selected practices
         selected_ids = [p["id"] for p in selected_practices]
@@ -435,22 +449,28 @@ def main() -> None:
             for p in selected_practices:
                 print(f"  • [Practice {p['id']} - {p['name']}] Current existing patients: {counts_map.get(p['id'], 0)}")
 
-        # Prompt for target count
+        # Validate target count from CLI
         target_count = args.target_count
         if target_count is None:
-            target_count = prompt_for_integer(
-                f"\nEnter Target Patient Count per practice (0 to {MAX_PRACTICE_PATIENT_LIMIT:,}): ",
-                "Target Count",
-                min_value=0,
-                max_value=MAX_PRACTICE_PATIENT_LIMIT,
+            print(f"\n❌ Error: --target-count is required for Mode {mode}.")
+            print(f"   Example: --target-count 5000 (between 0 and {MAX_PRACTICE_PATIENT_LIMIT:,})")
+            runner.db.close()
+            sys.exit(1)
+
+        if target_count < 0 or target_count > MAX_PRACTICE_PATIENT_LIMIT:
+            print(
+                f"\n❌ Error: Target patient count must be between 0 and {MAX_PRACTICE_PATIENT_LIMIT:,} per practice (got {target_count})."
             )
-        else:
-            if target_count < 0 or target_count > MAX_PRACTICE_PATIENT_LIMIT:
-                print(
-                    f"\n Error: Target patient count must be between 0 and {MAX_PRACTICE_PATIENT_LIMIT:,} per practice (got {target_count})."
-                )
-                runner.db.close()
-                sys.exit(1)
+            runner.db.close()
+            sys.exit(1)
+
+        # Parse claims per patient
+        try:
+            claims_per_patient = parse_claims_per_patient(args.claims_per_patient)
+        except ValueError as err:
+            print(f"\n❌ Error: {err}")
+            runner.db.close()
+            sys.exit(1)
 
         # Build practice target data structures
         total_missing = 0
@@ -469,18 +489,6 @@ def main() -> None:
         if total_missing == 0:
             print(f"ℹ Target count ({target_count}) is already met or exceeded across all selected practices.")
             print("   Zero (0) synthetic patients will be inserted.")
-
-        claims_per_patient = args.claims_per_patient
-        if claims_per_patient is None and total_missing > 0:
-            if args.yes:
-                claims_per_patient = 1
-            else:
-                claims_per_patient = prompt_for_integer(
-                    "Enter Claims per Patient (1 to 3): ",
-                    "Claims per Patient",
-                    min_value=1,
-                    max_value=3,
-                )
 
         # Determine anonymization status label
         if mode == 2:
@@ -505,15 +513,7 @@ def main() -> None:
             anonymized_status="FORCE RE-ANONYMIZE",
         )
 
-    # Step 4: Final confirmation prompt
-    if not args.yes:
-        is_confirmed = prompt_for_confirmation()
-        if not is_confirmed:
-            print("\nOperation cancelled by user. Zero changes made.")
-            runner.db.close()
-            sys.exit(0)
-
-    # Step 5: Execution
+    # Step 4: Execution (Strictly non-interactive, zero input())
     total_start = perf_counter()
     main_start = perf_counter()
 
@@ -544,28 +544,34 @@ def main() -> None:
             print("\n[DRY RUN] All changes rolled back cleanly. Zero modifications saved.")
         else:
             runner.db.commit()
-            # Only mark as anonymized if anonymization was actually executed
             if mode in (1, 3, 4):
                 runner.mark_as_anonymized()
             print("\nDatabase transaction committed successfully.")
 
-    except Exception:
+        main_duration = perf_counter() - main_start
+        total_duration = perf_counter() - total_start
+        peak_ram_mb = get_os_peak_memory_mb()
+
+        # Step 5: Report Benchmarks
+        display_benchmark_summary(
+            main_duration=main_duration,
+            total_duration=total_duration,
+            os_ram_mb=peak_ram_mb,
+            mode=mode,
+            scaling_results=scaling_results,
+        )
+
+    except KeyboardInterrupt:
+        print("\nOperation cancelled by user interrupt. Rolling back changes...")
+        runner.db.rollback()
+        sys.exit(1)
+    except Exception as err:
+        print(f"\n❌ Pipeline failed with error: {err}")
+        print("Rolling back transaction to ensure zero data corruption...")
         runner.db.rollback()
         raise
     finally:
-        main_duration = perf_counter() - main_start
         runner.db.close()
-
-    total_duration = perf_counter() - total_start
-    os_ram_mb = get_os_peak_memory_mb()
-
-    display_benchmark_summary(
-        main_duration=main_duration,
-        total_duration=total_duration,
-        os_ram_mb=os_ram_mb,
-        mode=mode,
-        scaling_results=scaling_results,
-    )
 
 
 if __name__ == "__main__":
