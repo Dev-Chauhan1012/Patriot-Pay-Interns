@@ -428,14 +428,16 @@ class AnonymizerRunner:
     # STEP 3: Anonymize Free-Text Tables (claim_details, reminders_timeline)
     # Tables and Fields Anonymized in this Step:
     #   1. Table: claim_details        -> Field: description
-    #   2. Table: reminders_timeline   -> Field: message
+    #   2. Table: reminders_timeline   -> Fields: message, date_of_service
+    #   3. Table: other_timeline       -> Field: date_of_service
     # -------------------------------------------------------------------------
     def step3_anonymize_free_text(self) -> None:
-        """Step 3: Anonymize unstructured clinical notes and SMS text messages.
+        """Step 3: Anonymize unstructured clinical notes and synchronize timeline dates of service.
 
         Tables & Fields Cleaned:
           1. Table: claim_details      -> Field: description (doctor/billing notes)
-          2. Table: reminders_timeline -> Field: message (patient SMS reminders)
+          2. Table: reminders_timeline -> Fields: message, date_of_service
+          3. Table: other_timeline     -> Field: date_of_service
 
         How it works:
           - We use patient-scoped dictionaries (p_map) so we only search for that
@@ -563,6 +565,37 @@ class AnonymizerRunner:
                 WHERE id = %s
             """
             self.db.execute_many(sql_update_reminders, reminder_updates)
+
+        # =====================================================================
+        # C. TABLE: other_timeline | FIELD: date_of_service
+        # =====================================================================
+        # Fetch other_timeline rows and join patient_timeline to shift date_of_service array
+        sql_fetch_other_timeline = f"""
+            SELECT ot.id, ot.date_of_service as dos_array, pt.patient_id
+            FROM {self.schema}.other_timeline ot
+            JOIN {self.schema}.patient_timeline pt ON ot.patient_timeline_id = pt.id
+            WHERE ot.date_of_service IS NOT NULL
+        """
+        ot_rows = self.db.fetch_all(sql_fetch_other_timeline)
+
+        ot_updates = []
+        for row in ot_rows:
+            p_id = row.get("patient_id")
+            offset = self.patient_offsets.get(p_id)
+            dos_array = row.get("dos_array")
+            if isinstance(dos_array, list) and offset:
+                shifted_dos_array = [strategies.shift_date(d, offset) for d in dos_array]
+                if shifted_dos_array != dos_array:
+                    ot_updates.append((shifted_dos_array, row["id"]))
+
+        # Bulk update other_timeline date_of_service in PostgreSQL
+        if ot_updates:
+            sql_update_ot = f"""
+                UPDATE {self.schema}.other_timeline
+                SET date_of_service = %s
+                WHERE id = %s
+            """
+            self.db.execute_many(sql_update_ot, ot_updates)
 
         # Free compiled regex patterns from memory after Step 3 completes
         strategies.clear_regex_cache()
