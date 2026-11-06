@@ -465,7 +465,8 @@ The following benchmarks were conducted on a standard cloud developer instance (
 | `--target-count` | `-t` | integer | `None` | `0` to `10000` | **Required** in Mode 2 & Mode 3 | Target total patient count per practice. |
 | `--claims-per-patient` | `-c` | integer | `1` | Strictly `1`, `2`, or `3` | Optional in Mode 2 & Mode 3 | Claims to create per synthetic patient. Cannot be null or random. |
 | `--batch-size` | `-b` | integer | `1000` | Positive integer (e.g. `500`, `1000`, `2000`) | Optional | SQL batch insert size for network chunking. |
-| `--dry-run` | *(none)* | flag | `False` | Presence enables flag | Optional in all modes | Simulates execution and rolls back all SQL transactions. Zero DB writes. |
+| `--apply` | *(none)* | flag | `False` | Presence enables flag | Optional | **Permanently write and commit** changes to PostgreSQL. (If omitted, CLI runs in safe DRY RUN mode by default). |
+| `--dry-run` | *(none)* | flag | `True` (Default) | Presence enables flag | Default in all modes | Simulates execution and rolls back all SQL transactions (active by default for fail-safe protection). |
 | `--force-anonymize` | `-f` | flag | `False` | Presence enables flag | Optional in Mode 1 & Mode 3 | Bypasses `anonymization_metadata` safeguard. |
 | `--status` | *(none)* | flag | `False` | Presence enables flag | Standalone | Prints database host, status, and practice inventory; exits immediately. |
 | `help` / `--help` | `-h` | flag | `False` | Presence enables flag | Standalone | Prints syntax, options, and examples; exits immediately. |
@@ -485,38 +486,41 @@ python cli.py --status
 
 ### Anonymization
 ```bash
-# Anonymize real database (safely skips if already anonymized):
+# Anonymize database (Simulation / Dry Run by default - zero DB writes):
 python cli.py --mode 1
 
-# Simulate anonymization without saving changes (Dry Run):
-python cli.py --mode 1 --dry-run
+# Anonymize and APPLY changes permanently to PostgreSQL:
+python cli.py --mode 1 --apply
 
-# Force re-anonymization:
-python cli.py --mode 4
+# Force re-anonymization and APPLY permanently:
+python cli.py --mode 4 --apply
 ```
 
 ### Practice Volume Scaling
 ```bash
-# Scale Practice 10 to 500 patients (1 claim each by default):
+# Scale Practice 10 to 500 patients (Dry run simulation by default):
 python cli.py --mode 2 --practice-id 10 --target-count 500
 
-# Scale Practice 1 to 50 patients with strictly 3 claims per patient:
-python cli.py --mode 2 --practice-id 1 --target-count 50 --claims-per-patient 3
+# Scale Practice 10 to 500 patients and APPLY permanently:
+python cli.py --mode 2 --practice-id 10 --target-count 500 --apply
 
-# Scale multiple practices (IDs 1, 3, and 5) to 1,000 patients with 2 claims each:
-python cli.py --mode 2 --practice-id 1,3,5 --target-count 1000 --claims-per-patient 2
+# Scale Practice 1 to 50 patients with strictly 3 claims per patient (APPLY):
+python cli.py --mode 2 --practice-id 1 --target-count 50 --claims-per-patient 3 --apply
 
-# Scale ALL registered practices to 10,000 patients each with 3 claims:
-python cli.py --mode 2 --practice-id all --target-count 10000 --claims-per-patient 3
+# Scale multiple practices (IDs 1, 3, and 5) to 1,000 patients with 2 claims each (APPLY):
+python cli.py --mode 2 --practice-id 1,3,5 --target-count 1000 --claims-per-patient 2 --apply
 
-# Verify scaling logic in Dry-Run mode:
-python cli.py --mode 2 --practice-id 1 --target-count 200 --dry-run
+# Scale ALL registered practices to 10,000 patients each with 3 claims (APPLY):
+python cli.py --mode 2 --practice-id all --target-count 10000 --claims-per-patient 3 --apply
 ```
 
 ### Combined Workflows
 ```bash
-# Anonymize existing data + Scale all practices to 10,000 patients atomically:
+# Combined Dry Run (simulate full anonymize + scale all practices):
 python cli.py --mode 3 --practice-id all --target-count 10000 --claims-per-patient 3
+
+# Combined LIVE APPLY: Anonymize existing data + Scale all practices to 10k permanently:
+python cli.py --mode 3 --practice-id all --target-count 10000 --claims-per-patient 3 --apply
 
 # Combined workflow with custom batch size of 2,000 for high-latency cloud link:
 python cli.py --mode 3 --practice-id 2 --target-count 5000 --batch-size 2000
